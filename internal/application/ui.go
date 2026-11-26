@@ -40,7 +40,7 @@ func LoadGlyphs(app *App) error {
 		return fmt.Errorf("%w: %q", err, app.UI.GlyphMode)
 	}
 
-	app.WithGlyphs(
+	app.SetGlyphs(
 		formatter.NewGlyphs(
 			app.UI.GlyphMode,
 			app.UI.Custom,

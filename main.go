@@ -13,15 +13,16 @@ var (
 )
 
 func main() {
-	info := application.NewInfo(version, commit, date)
-	app := application.New(info)
+	app := application.New(
+		application.WithBuildInfo(version, commit, date),
+		application.WithLogger(application.InitialLog()),
+	)
 
 	if err := app.Setup(); err != nil {
 		app.Exit(err)
 	}
 
-	// load config from YAML
-	if err := app.Load(); err != nil {
+	if err := app.LoadConfig(); err != nil {
 		app.Exit(err)
 	}
 	defer cleanup.Run()

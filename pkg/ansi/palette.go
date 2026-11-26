@@ -38,8 +38,14 @@ func (s Style) Sprintf(f string, a ...any) string           { return s.Wrap(fmt.
 func (s Style) Fprint(w io.Writer, a ...any)                { fmt.Fprint(w, s.Sprint(a...)) }
 func (s Style) Fprintln(w io.Writer, a ...any)              { fmt.Fprintln(w, s.Sprint(a...)) }
 func (s Style) Printf(w io.Writer, format string, a ...any) { fmt.Fprint(w, s.Sprintf(format, a...)) }
-func (s Style) Code() string                                { return string(s.code) }
 func (s Style) Format(a string) string                      { return s.Sprint(a) }
+
+func (s Style) Code() string {
+	if !s.enabled {
+		return ""
+	}
+	return string(s.code)
+}
 
 func combineStyles(styles ...Style) string {
 	var sb strings.Builder

@@ -429,7 +429,7 @@ func HookFormatter(app *application.App) HookE {
 			return err
 		}
 
-		app.WithFormatter(fm)
+		app.SetFormatter(fm)
 		log.Debug("formatter set and registered", "format", app.Menu.Format)
 
 		return nil

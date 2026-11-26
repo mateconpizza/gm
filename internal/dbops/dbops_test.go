@@ -27,8 +27,7 @@ func TestNewBackup(t *testing.T) {
 	setupWithInput := func(t *testing.T, input string) *deps.Deps {
 		t.Helper()
 
-		temp := t.TempDir()
-		app := testutil.NewApp(t).WithHomePath(temp)
+		app := testutil.NewApp(t)
 		_ = app.SetDatabase(app.DBName)
 
 		c := testutil.NewConsoleWithInput(t, input)
@@ -280,7 +279,7 @@ func TestReorderDatabase(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			app := application.NewApp(t.TempDir())
+			app := testutil.NewApp(t)
 
 			if err := app.SetDatabase("test.db"); err != nil {
 				t.Fatalf("SetDatabase() unexpected error: %v", err)
@@ -350,8 +349,7 @@ func TestDrop(t *testing.T) {
 			name: "flag_yes_drops_without_confirm",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				tempDir := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(tempDir)
+				app := testutil.NewApp(t)
 				app.SetDatabase(app.DBName)
 				app.Flags.Yes = true
 
@@ -368,8 +366,7 @@ func TestDrop(t *testing.T) {
 			name: "flag_force_drops_without_confirm",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				temp := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(temp)
+				app := testutil.NewApp(t)
 				app.SetDatabase(app.DBName)
 				app.Flags.Force = true
 
@@ -386,8 +383,7 @@ func TestDrop(t *testing.T) {
 			name: "confirm_declined",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				temp := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(temp)
+				app := testutil.NewApp(t)
 				app.SetDatabase(app.DBName)
 
 				r := testutil.NewInitializedEmptyDB(t, app.Path.Database)
@@ -403,8 +399,7 @@ func TestDrop(t *testing.T) {
 			name: "confirm_accepted_explicit_yes",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				temp := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(temp)
+				app := testutil.NewApp(t)
 				app.SetDatabase(app.DBName)
 
 				r := testutil.NewInitializedEmptyDB(t, app.Path.Database)
@@ -420,8 +415,7 @@ func TestDrop(t *testing.T) {
 			name: "confirm_accepted_default_no",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				temp := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(temp)
+				app := testutil.NewApp(t)
 				app.SetDatabase(app.DBName)
 
 				r := testutil.NewInitializedEmptyDB(t, app.Path.Database)
@@ -437,8 +431,7 @@ func TestDrop(t *testing.T) {
 			name: "dropping_main_database_warns_but_still_confirms",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				temp := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(temp)
+				app := testutil.NewApp(t)
 				app.DBName = application.MainDBName
 				app.SetDatabase(app.DBName)
 
@@ -455,8 +448,7 @@ func TestDrop(t *testing.T) {
 			name: "dropping_main_database_declined",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				temp := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(temp)
+				app := testutil.NewApp(t)
 				app.DBName = application.MainDBName
 				app.SetDatabase(app.DBName)
 
@@ -473,8 +465,7 @@ func TestDrop(t *testing.T) {
 			name: "repository_unavailable",
 			setup: func(t *testing.T) *deps.Deps {
 				t.Helper()
-				temp := t.TempDir()
-				app := testutil.NewApp(t).WithHomePath(temp)
+				app := testutil.NewApp(t)
 				app.SetDatabase(app.DBName)
 
 				// No repo registered: d.Repository() is expected to fail.

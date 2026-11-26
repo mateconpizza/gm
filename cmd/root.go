@@ -43,13 +43,13 @@ func NewRootCmd(app *application.App) *cobra.Command {
 
 	// initialize application state before command execution
 	cobra.OnInitialize(func() {
-		initAppConfig(app)
-
 		app.Initialize()
 
 		// set up git env
-		remote, _ := git.Remote(c.Context(), app.Path.Git())
-		app.Git.Remote = remote
+		if app.Git.Enabled {
+			remote, _ := git.Remote(c.Context(), app.Path.Git())
+			app.Git.Remote = remote
+		}
 	})
 
 	// register cleanup hooks to be executed on shutdown/exit

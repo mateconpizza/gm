@@ -4,6 +4,7 @@ package application
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
 	"github.com/mateconpizza/gm/internal/session"
+	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/ansi"
 	"github.com/mateconpizza/gm/pkg/bookio"
@@ -25,9 +27,12 @@ var (
 	ErrDatabaseNameNotSet  = errors.New("database name not set")
 	ErrDatabaseInvalidName = errors.New("database name invalid")
 	ErrDatabasePathNotSet  = errors.New("database path not set")
-	ErrInvalidConfig       = errors.New("invalid config")
 	ErrAppNoSetup          = errors.New("not initialized")
 	ErrMainNotFound        = errors.New("main database not found")
+
+	ErrInvalidConfig = errors.New("invalid config")
+	ErrInvalidOption = errors.New("invalid option")
+	ErrUnknownOption = errors.New("unknown option")
 )
 
 const (
@@ -56,6 +61,7 @@ type (
 		session     *session.Session
 		logger      *slog.Logger
 		initialized bool
+		writer      io.Writer
 	}
 
 	Information struct {
@@ -73,16 +79,39 @@ type (
 		Home   string `json:"home"`   // Environment variable for the home directory
 		Editor string `json:"editor"` // Environment variable for the preferred editor
 	}
+
+	Option func(*App)
 )
 
-func NewApp(dataHome string) *App {
-	return &App{
-		Path: &Path{
-			Data: dataHome,
+func New(opts ...Option) *App {
+	app := &App{
+		Name:   Name,
+		Cmd:    Command,
+		DBName: MainDBName,
+		UI:     NewUI(),
+		Info:   NewInfo("", "", ""),
+		Path:   NewPath(),
+		Env: &Env{
+			Home:   EnvHome,
+			Editor: EnvEditor,
 		},
+		Flags: &Flags{
+			ColorStr: "never",
+			Color:    false,
+		},
+		Git: git.NewConfig(
+			git.WithConfigGlyphs(bookio.DefaultGlyphs),
+			git.WithConfigSummary(bookio.DefaultSummary),
+		),
+		Menu:    menucfg.NewDefault(),
 		session: session.New(),
-		logger:  slog.Default(),
+		logger:  slog.New(slog.DiscardHandler),
+		writer:  os.Stdout,
 	}
+	for _, opt := range opts {
+		opt(app)
+	}
+	return app
 }
 
 // Initialize prepares the config after flags are parsed.
@@ -91,10 +120,44 @@ func (app *App) Initialize() {
 		return
 	}
 
+	// color
+	app.Flags.Color = UseColor(
+		app.Flags.ColorStr,
+		terminal.StdinPiped,
+		terminal.StdoutPiped,
+		terminal.StderrPiped,
+		terminal.NoColorEnv,
+	)
+
+	// logger
+	app.SetLogger(
+		SetupLogger(
+			app.Flags.Verbose,
+			app.Flags.Color,
+		),
+	)
+
+	log := app.Logger().With("op", "initialize")
+	log.Debug("initializing app",
+		"color", app.Flags.Color,
+		"color_mode", app.Flags.ColorStr,
+		"verbose", app.Flags.Verbose,
+	)
+
+	log.Debug("data directory configured", "path", app.Path.Data)
+	log.Debug("database configured", "name", app.DBName)
+
+	// git
+	if app.Git.Enabled {
+		app.Git.Load()
+		log.Debug("git loaded", "git_initialized", git.Initialized(app.Path.Git()))
+	}
+
 	if err := app.SetDatabase(app.DBName); err != nil {
 		panic(err)
 	}
 
+	log.Debug("app initialized", "db", app.DBName)
 	app.initialized = true
 }
 
@@ -102,7 +165,7 @@ func (app *App) Initialize() {
 func (app *App) Setup() error {
 	dataHomePath, err := loadDataPath(app.Name, app.Env.Home)
 	if err != nil {
-		return err
+		return fmt.Errorf("load data path: %w", err)
 	}
 
 	// set app home
@@ -112,8 +175,8 @@ func (app *App) Setup() error {
 	return app.SetDatabase(app.DBName)
 }
 
-// Load loads the user configurations file.
-func (app *App) Load() error {
+// LoadConfig loads the user configurations file.
+func (app *App) LoadConfig() error {
 	log := app.Logger().With("fn", "load-config")
 
 	err := getConfig(app.Path.ConfigFile(), app)
@@ -139,21 +202,29 @@ func (app *App) Load() error {
 }
 
 func (app *App) WriteConfig(force bool) error {
+	log := app.Logger().With("fn", "write-config", "force", force)
+
 	app.DBName = app.DBBaseName()
 
 	cfg := *app
 
-	if !git.Initialized(app.Path.Git()) {
+	gitInit := git.Initialized(app.Path.Git())
+	switch {
+	case !gitInit:
 		cfg.Git = nil
-	} else if app.Git != nil {
+		log.Debug("git not initialized, omitting git section")
+	case app.Git != nil:
 		gitCfg := *app.Git
 
 		if gitCfg.Readme != nil && !gitCfg.Readme.Enabled {
 			gitCfg.Readme = nil
+			log.Debug("readme disabled, omitting readme section")
 		}
 
 		cfg.Git = &gitCfg
 	}
+
+	log.Debug("writing config", "file", filepath.Base(app.Path.ConfigFile()), "db", app.DBName)
 
 	return writeYAML(app.Path.ConfigFile(), &cfg, force)
 }
@@ -230,21 +301,28 @@ func (app *App) SetDatabase(name string) error {
 		return ErrDatabasePathNotSet
 	}
 	app.Path.Database = filepath.Join(app.Path.Data, app.DBName)
+	app.Logger().Debug("database set", "op", "set-database", "db", app.DBName)
+
 	return nil
 }
 
-func (app *App) DBBaseName() string             { return files.StripExts(app.DBName) }
-func (app *App) CreatePaths() error             { return app.Path.setup() }
-func (app *App) GitEnabled() bool               { return app.Git.Enabled }
-func (app *App) Version() string                { return app.Info.Version }
-func (app *App) Command() string                { return app.Cmd }
-func (app *App) Abort() error                   { return ErrActionAborted }
-func (app *App) Failure() error                 { return ErrExitFailure }
-func (app *App) Exit(err error)                 { Exit(err) }
-func (app *App) Formatter() formatter.Formatter { return app.UI.formatter }
-func (app *App) Glyphs() *formatter.Glyphs      { return app.UI.glyphs }
-func (app *App) Format() string                 { return app.UI.Format }
-func (app *App) Session() *session.Session      { return app.session }
+func (app *App) DBBaseName() string                 { return files.StripExts(app.DBName) }
+func (app *App) CreatePaths() error                 { return app.Path.setup() }
+func (app *App) GitEnabled() bool                   { return app.Git.Enabled }
+func (app *App) Version() string                    { return app.Info.Version }
+func (app *App) Command() string                    { return app.Cmd }
+func (app *App) Abort() error                       { return ErrActionAborted }
+func (app *App) Failure() error                     { return ErrExitFailure }
+func (app *App) Exit(err error)                     { Exit(err, app.Logger()) }
+func (app *App) Formatter() formatter.Formatter     { return app.UI.formatter }
+func (app *App) SetFormatter(f formatter.Formatter) { app.UI.formatter = f }
+func (app *App) Glyphs() *formatter.Glyphs          { return app.UI.glyphs }
+func (app *App) SetGlyphs(g *formatter.Glyphs)      { app.UI.glyphs = g }
+func (app *App) Format() string                     { return app.UI.Format }
+func (app *App) Session() *session.Session          { return app.session }
+func (app *App) Writer() io.Writer                  { return app.writer }
+func (app *App) SetWriter(w io.Writer)              { app.writer = w }
+func (app *App) Printf(f string, a ...any)          { fmt.Fprintf(app.writer, f, a...) }
 
 func (app *App) Logger() *slog.Logger {
 	if app.logger == nil {
@@ -262,7 +340,7 @@ func (app *App) Example(template string) string {
 }
 
 func (app *App) DefaultDB() string {
-	tempApp := NewApp("")
+	tempApp := New()
 	r, _ := os.Open(app.Path.ConfigFile())
 	err := bookio.ReadYAML(r, tempApp)
 	if err != nil {
@@ -277,48 +355,18 @@ func (app *App) Databases() []string {
 	return f
 }
 
-func (app *App) WithHomePath(path string) *App {
-	app.Path.Data = path
-	return app
-}
+func WithHomePath(path string) Option     { return func(a *App) { a.Path.Data = path } }
+func WithDatabasePath(path string) Option { return func(a *App) { a.Path.Database = path } }
+func WithDBName(s string) Option          { return func(a *App) { a.DBName = s } }
+func WithUI(u *UI) Option                 { return func(a *App) { a.UI = u } }
+func WithLogger(l *slog.Logger) Option    { return func(a *App) { a.logger = l } }
+func WithGit(g *git.Config) Option        { return func(a *App) { a.Git = g } }
 
-func (app *App) WithDatabasePath(path string) *App {
-	app.Path.Database = path
-	return app
-}
-
-func (app *App) WithFormatter(f formatter.Formatter) *App {
-	app.UI.formatter = f
-	return app
-}
-
-func (app *App) WithGlyphs(g *formatter.Glyphs) *App {
-	app.UI.glyphs = g
-	return app
-}
-
-func New(info *Information) *App {
-	slog.SetDefault(slog.New(slog.DiscardHandler))
-
-	return &App{
-		Name:   Name,
-		Cmd:    Command,
-		DBName: MainDBName,
-		UI:     NewUI(),
-		Flags:  &Flags{},
-		Info:   info,
-		Path:   NewPath(),
-		Git: git.NewConfig(
-			git.WithConfigGlyphs(bookio.DefaultGlyphs),
-			git.WithConfigSummary(bookio.DefaultSummary),
-		),
-		Env: &Env{
-			Home:   EnvHome,
-			Editor: EnvEditor,
-		},
-		Menu:    menucfg.NewDefault(),
-		logger:  slog.New(slog.DiscardHandler),
-		session: session.New(),
+func WithBuildInfo(version, commit, date string) Option {
+	return func(a *App) {
+		a.Info.Version = version
+		a.Info.Commit = commit
+		a.Info.Date = date
 	}
 }
 

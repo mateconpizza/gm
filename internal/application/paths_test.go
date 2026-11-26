@@ -273,7 +273,7 @@ func TestPaths_DatabaseFullpath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			app := NewApp(tt.data)
+			app := New(WithHomePath(tt.data))
 			err := app.SetDatabase(tt.dbName)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)

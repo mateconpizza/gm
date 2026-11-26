@@ -16,20 +16,13 @@ import (
 	"github.com/mateconpizza/gm/internal/ui/formatter"
 )
 
-func testSetupAppInfo(t *testing.T, version string) *application.Information {
-	t.Helper()
-	return &application.Information{
-		Version: version,
-	}
-}
-
 func TestHookInjectApp(t *testing.T) {
 	t.Parallel()
 
 	t.Run("injects config into empty context", func(t *testing.T) {
 		t.Parallel()
 
-		app := application.New(testSetupAppInfo(t, "1.0.0"))
+		app := application.New()
 		if err := app.Setup(); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -61,7 +54,7 @@ func TestHookInjectApp(t *testing.T) {
 	t.Run("handles nil context", func(t *testing.T) {
 		t.Parallel()
 		// Arrange
-		app := application.New(testSetupAppInfo(t, "1.0.0"))
+		app := application.New()
 		if err := app.Setup(); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -91,14 +84,14 @@ func TestHookInjectApp(t *testing.T) {
 	t.Run("does not overwrite existing config in context", func(t *testing.T) {
 		t.Parallel()
 
-		originalApp := application.New(testSetupAppInfo(t, "1.0.0"))
+		originalApp := application.New()
 		if err := originalApp.Setup(); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
 		originalApp.DBName = "original"
 		originalApp.Initialize()
 
-		newApp := application.New(testSetupAppInfo(t, "2.0.0"))
+		newApp := application.New()
 		if err := newApp.Setup(); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}

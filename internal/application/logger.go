@@ -11,12 +11,45 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/pkg/ansi"
 )
 
-func (app *App) SetLogger(l *slog.Logger) {
+func (app *App) SetLogger(l *slog.Logger) *App {
 	app.logger = l
 	slog.SetDefault(l)
+	return app
+}
+
+func Verbosity(args []string) int {
+	var count int
+
+	for _, arg := range args {
+		switch {
+		case arg == "--verbose":
+			count++
+		case strings.HasPrefix(arg, "-") &&
+			!strings.HasPrefix(arg, "--") &&
+			len(arg) > 1 &&
+			strings.Trim(arg[1:], "v") == "":
+			count += len(arg) - 1
+		}
+	}
+
+	return count
+}
+
+func InitialLog() *slog.Logger {
+	args := os.Args
+	l := SetupLogger(Verbosity(args), UseColor(
+		colorFlag(args),
+		terminal.StdinPiped,
+		terminal.StdoutPiped,
+		terminal.StderrPiped,
+		terminal.NoColorEnv,
+	))
+	l.Debug("initial logger")
+	return l
 }
 
 func SetupLogger(verbose int, color bool) *slog.Logger {

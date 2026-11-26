@@ -12,13 +12,11 @@ import (
 
 	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/deps"
-	"github.com/mateconpizza/gm/internal/picker/menucfg"
 	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/internal/ui"
 	"github.com/mateconpizza/gm/internal/ui/frame"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 	"github.com/mateconpizza/gm/pkg/db"
-	"github.com/mateconpizza/gm/pkg/git"
 )
 
 type MenuRunner struct {
@@ -49,34 +47,16 @@ func (f *MenuRunner) WithRetCode(i int) *MenuRunner {
 	return f
 }
 
-func NewApp(t *testing.T) *application.App {
+func NewApp(t *testing.T, opts ...application.Option) *application.App {
 	t.Helper()
-
-	app := application.NewApp(t.TempDir())
-	app.Name = application.Name
-	app.Cmd = application.Command
-	app.DBName = application.MainDBName
-	app.Flags = &application.Flags{
-		ColorStr: "never",
-		Color:    false,
+	app := application.New(
+		application.WithHomePath(t.TempDir()),
+		application.WithDBName(application.MainDBName),
+		application.WithBuildInfo("0.0.1", "e21e164", "2006-01-02T15:04:05Z"),
+	)
+	for _, o := range opts {
+		o(app)
 	}
-	app.UI = application.NewUI()
-	app.Git = &git.Config{
-		Readme: &git.Readme{},
-	}
-	app.Info = &application.Information{
-		URL:     "https://github.com/mateconpizza/gm#readme",
-		Title:   "Gomarks: A bookmark manager",
-		Tags:    "golang,awesome,bookmarks,cli",
-		Short:   "Simple yet powerful bookmark manager for your terminal",
-		Version: "0.0.1",
-	}
-	app.Env = &application.Env{
-		Home:   application.EnvHome,
-		Editor: application.EnvEditor,
-	}
-	app.Menu = &menucfg.Config{}
-
 	return app
 }
 
@@ -107,10 +87,8 @@ func NewTerminal(t *testing.T, w io.Writer) *terminal.Term {
 
 func NewDeps(t *testing.T) *deps.Deps {
 	t.Helper()
-	tempDir := t.TempDir()
 
-	app := NewApp(t).
-		WithHomePath(tempDir)
+	app := NewApp(t)
 	_ = app.SetDatabase(app.DBName)
 
 	c := NewConsole(t, io.Discard)

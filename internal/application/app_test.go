@@ -300,7 +300,7 @@ func TestApp_SetDatabase(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			app := application.NewApp(tt.dataDir)
+			app := application.New(application.WithHomePath(tt.dataDir))
 			err := app.SetDatabase(tt.dbNameInput)
 
 			if tt.wantErr != nil {
@@ -417,7 +417,7 @@ func TestAppLoad(t *testing.T) {
 				tt.setup(t, app)
 			}
 
-			err := app.Load()
+			err := app.LoadConfig()
 
 			if tt.wantFail {
 				if err == nil {
@@ -601,7 +601,7 @@ func TestColorEnabled(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := application.ColorEnabled(
+			got := application.UseColor(
 				tt.mode,
 				fn(tt.stdinPipe),
 				fn(tt.stdoutPipe),

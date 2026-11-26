@@ -1,6 +1,7 @@
 package application
 
 import (
+	"strings"
 	"time"
 )
 
@@ -55,7 +56,8 @@ type Flags struct {
 	Glyphs  string
 }
 
-func ColorEnabled(mode string, stdinPiped, stdoutPiped, stderrPiped, noColor func() bool) bool {
+// UseColor reports whether color output should be used.
+func UseColor(mode string, stdinPiped, stdoutPiped, stderrPiped, noColor func() bool) bool {
 	switch mode {
 	case "always":
 		return true
@@ -67,4 +69,21 @@ func ColorEnabled(mode string, stdinPiped, stdoutPiped, stderrPiped, noColor fun
 			!stderrPiped() &&
 			!noColor()
 	}
+}
+
+func colorFlag(args []string) string {
+	for i, arg := range args {
+		switch {
+		case arg == "--color":
+			if i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+				return args[i+1]
+			}
+			return "auto"
+
+		case strings.HasPrefix(arg, "--color="):
+			return strings.TrimPrefix(arg, "--color=")
+		}
+	}
+
+	return "auto"
 }
