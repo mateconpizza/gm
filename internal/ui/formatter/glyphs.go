@@ -27,6 +27,17 @@ func (m GlyphMode) Valid() error {
 	}
 }
 
+func (m GlyphMode) String() string { return string(m) }
+
+func ValidGlyphs() []string {
+	return []string{
+		GlyphModeASCII.String(),
+		GlyphModeUnicode.String(),
+		GlyphModeCustom.String(),
+		GlyphModeCustomUnicode.String(),
+	}
+}
+
 type Glyphs struct {
 	// ui
 	Ellipsis string `json:"ellipsis,omitempty" yaml:"ellipsis,omitempty"`

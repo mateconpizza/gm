@@ -44,17 +44,17 @@ global:
 {{- end}}
 `
 
-func FlagOutput(c *cobra.Command, app *application.App, def string, supportedOutput []string) {
-	c.Flags().StringVarP(&app.Flags.Output, "output", "o", def, wrapAtWidth(supportedOutput, 60))
+func FlagOutput(c *cobra.Command, app *application.App, def string, supported []string) {
+	c.Flags().StringVarP(&app.Flags.Output, "output", "o", def, wrapAtWidth(supported, 60))
 	FlagCompletion(c, "output", func(cmd *cobra.Command) ([]string, error) {
-		return supportedOutput, nil
+		return supported, nil
 	})
 }
 
-func FlagFields(c *cobra.Command, app *application.App, fields []string) {
-	c.Flags().StringVarP(&app.Flags.Field, "fields", "f", "", wrapAtWidth(fields, 60))
+func FlagFields(c *cobra.Command, app *application.App, supported []string) {
+	c.Flags().StringVarP(&app.Flags.Field, "fields", "f", "", wrapAtWidth(supported, 60))
 	FlagCompletion(c, "fields", func(cmd *cobra.Command) ([]string, error) {
-		return fields, nil
+		return supported, nil
 	})
 }
 
@@ -97,17 +97,17 @@ func FlagMenu(c *cobra.Command, app *application.App) {
 	c.Flags().BoolVarP(&app.Flags.Menu, "menu", "m", false, "select interactively")
 }
 
-func FlagSort(c *cobra.Command, app *application.App, sortSupported []string) {
-	c.Flags().StringVarP(&app.Flags.Sort, "sort", "s", "", wrapAtWidth(sortSupported, 120))
+func FlagSort(c *cobra.Command, app *application.App, supported []string) {
+	c.Flags().StringVarP(&app.Flags.Sort, "sort", "s", "", wrapAtWidth(supported, 70))
 	FlagCompletion(c, "sort", func(cmd *cobra.Command) ([]string, error) {
-		return sortSupported, nil
+		return supported, nil
 	})
 }
 
-func FlagFilter(c *cobra.Command, app *application.App, filterSupported []string) {
-	c.PersistentFlags().StringVarP(&app.Flags.Filter, "filter", "F", "", wrapAtWidth(filterSupported, 120))
+func FlagFilter(c *cobra.Command, app *application.App, supported []string) {
+	c.PersistentFlags().StringVarP(&app.Flags.Filter, "filter", "F", "", wrapAtWidth(supported, 120))
 	FlagCompletion(c, "filter", func(cmd *cobra.Command) ([]string, error) {
-		return filterSupported, nil
+		return supported, nil
 	})
 }
 
@@ -196,11 +196,11 @@ func tagFetcher(app *application.App) FlagItemsFetcher {
 	}
 }
 
-func wrapAtWidth(supported []string, w int) string { return wrapFields(supported, ", ", w) }
+func wrapAtWidth(supported []string, w int) string { return WrapFields(supported, ", ", w) }
 
-// wrapFields formats fields into lines no longer than maxLen,
+// WrapFields formats fields into lines no longer than maxLen,
 // joining fields with sep and inserting newlines when needed.
-func wrapFields(fields []string, sep string, maxLen int) string {
+func WrapFields(fields []string, sep string, maxLen int) string {
 	var sb strings.Builder
 	line := ""
 

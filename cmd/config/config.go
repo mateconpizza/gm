@@ -66,9 +66,10 @@ func newCreateCmd(app *application.App) *cobra.Command {
 
 func newEditCmd(app *application.App) *cobra.Command {
 	return &cobra.Command{
-		Use:     "edit",
-		Short:   "edit configuration file with text editor",
-		Aliases: []string{"e"},
+		Use:         "edit",
+		Short:       "edit configuration file with text editor",
+		Aliases:     []string{"e"},
+		Annotations: command.SkipAppConfigValidation,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := app.Validate(); err != nil {
 				return err

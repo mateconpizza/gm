@@ -31,6 +31,7 @@ func NewRootCmd(app *application.App) *cobra.Command {
 			command.HookEnsureAppInitialize(app),
 			command.HookInjectApp(app),
 			command.HookEnsureDatabase(app),
+			command.HookAppCfgVal(app),
 			command.HookFormatter(app),
 			command.HookGitManager(app),
 		),

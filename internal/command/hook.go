@@ -18,7 +18,9 @@ import (
 	"github.com/mateconpizza/gm/internal/dbops"
 	"github.com/mateconpizza/gm/internal/gitops"
 	"github.com/mateconpizza/gm/internal/locker"
+	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
+	"github.com/mateconpizza/gm/internal/ui/txt"
 	"github.com/mateconpizza/gm/pkg/ansi"
 	"github.com/mateconpizza/gm/pkg/db"
 	"github.com/mateconpizza/gm/pkg/git"
@@ -34,32 +36,31 @@ const (
 	AnnotationSkipFormatter = "skip-formatter"
 	AnnotationSkipGitCheck  = "skip-git-check"
 	AnnotationSkipGitSync   = "skip-git-sync"
-	AnnotationSkipGitReadme = "skip=git-readme"
+	AnnotationSkipGitReadme = "skip-git-readme"
+	AnnotationSkipAppCfg    = "skip-app-cfg-validation"
 )
 
 var (
-	// SkipDBCheck is used in subcmds declarations to skip the database existence
-	// check.
+	// SkipDBCheck skips the database existence check.
 	SkipDBCheck = map[string]string{AnnotationSkipDBCheck: "true"}
 
-	// SkipGitSync is used in subcmds declarations to skip the git commit.
+	// SkipGitSync skips the git commit.
 	SkipGitSync = map[string]string{AnnotationSkipGitSync: "true"}
 
-	// SkipGitCheck is used in subcmds declarations to skip the git existence
-	// check.
+	// SkipGitCheck skips the git existence check.
 	SkipGitCheck = map[string]string{AnnotationSkipGitCheck: "true"}
 
-	// SkipGitReadmeCheck is used in subcmds declarations to skip the git readme
-	// enable check.
+	// SkipGitReadmeCheck skips the git README check.
 	SkipGitReadmeCheck = map[string]string{AnnotationSkipGitReadme: "true"}
 
-	// SkipFormatter is used in subcmds declarations to skip the output format
-	// validation.
+	// SkipFormatter skips output format validation.
 	SkipFormatter = map[string]string{AnnotationSkipFormatter: "true"}
 
-	// databaseChecked tracks whether the database check has already been
-	// performed in the current process.
-	databaseChecked bool = false
+	// SkipAppConfigValidation skips application config validation.
+	SkipAppConfigValidation = map[string]string{AnnotationSkipAppCfg: "true"}
+
+	// databaseChecked tracks whether the database check has run.
+	databaseChecked bool
 )
 
 // ChainAnnotations merges multiple annotation maps into one.
@@ -493,6 +494,40 @@ func HookGitManager(app *application.App) HookE {
 	}
 }
 
+// HookAppCfgVal validates application configuration unless skipped by an
+// annotation.
+func HookAppCfgVal(app *application.App) HookE {
+	return func(cmd *cobra.Command, args []string) error {
+		log := app.Logger().With("hook", "app-cfg-validation", "command", cmd.CommandPath())
+
+		for c := cmd; c != nil; c = c.Parent() {
+			if v, ok := c.Annotations[AnnotationSkipAppCfg]; ok && v == "true" {
+				log.Debug("skipping config validation", "skipped_by", c.CommandPath())
+				return nil
+			}
+		}
+
+		fn := func(name, value string, opts []string) error {
+			return InvalidErr(app.Name, name, value, opts, application.ErrInvalidConfig)
+		}
+
+		if err := application.LoadGlyphs(app); err != nil {
+			return fn("ui.glyphs", app.UI.GlyphMode.String(), formatter.ValidGlyphs())
+		}
+
+		f := append(formatter.ValidFormats(), application.OutputFormat)
+		if _, ok := formatter.Lookup(formatter.Format(app.UI.Format)); !ok {
+			return fn("ui.format", app.UI.Format, f)
+		}
+
+		if _, ok := formatter.Lookup(formatter.Format(app.Menu.Format)); !ok {
+			return fn("menu.format", app.Menu.Format, f)
+		}
+
+		return nil
+	}
+}
+
 func HookGitReadmeEnable(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
 		log := app.Logger().With("hook", "git-readme", "command", cmd.CommandPath())
@@ -556,4 +591,20 @@ func dispatch(cmd *cobra.Command, app *application.App) bool {
 	}
 
 	return false
+}
+
+// InvalidErr returns a formatted validation error detailing the invalid value
+// and supported options.
+func InvalidErr(root, name, value string, supported []string, err error) error {
+	newErr := func(opts string) error {
+		return fmt.Errorf("%w %s: %q, opts: %s", err, name, value, opts)
+	}
+
+	// With no options, the message is exactly the text before the first option.
+	indent := strings.Repeat(" ", txt.VisibleWidth(root+": "+newErr("").Error()))
+
+	width := max(terminal.NewSize().Width()-len(indent), 30) // termWidth returns 0 when not a terminal
+	opts := strings.ReplaceAll(wrapAtWidth(supported, width), "\n", "\n"+indent)
+
+	return newErr(opts)
 }

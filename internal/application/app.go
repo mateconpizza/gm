@@ -114,6 +114,8 @@ func (app *App) Setup() error {
 
 // Load loads the user configurations file.
 func (app *App) Load() error {
+	log := app.Logger().With("fn", "load-config")
+
 	err := getConfig(app.Path.ConfigFile(), app)
 	if err != nil &&
 		!errors.Is(err, os.ErrNotExist) &&
@@ -121,15 +123,16 @@ func (app *App) Load() error {
 		return err
 	}
 
-	if errors.Is(err, ErrInvalidConfig) {
-		slog.Debug("config file is invalid, using defaults", "error", err)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		log.Debug("config file not found, using defaults", "file", filepath.Base(app.Path.ConfigFile()))
+	case errors.Is(err, ErrInvalidConfig):
+		log.Warn("config file is invalid, using defaults", "error", err)
+	default:
+		log.Debug("config loaded", "file", filepath.Base(app.Path.ConfigFile()))
 	}
 
 	app.Flags.Output = app.Format()
-
-	if err := loadGlyphs(app); err != nil {
-		return err
-	}
 
 	// update default database
 	return app.SetDatabase(app.DBName)

@@ -230,3 +230,8 @@ func RegisterFormatter(name string, f Formatter) {
 
 // Default returns the default formatter: oneline.
 func Default() Formatter { return Formatters[DefFormatter] }
+
+func Lookup(name Format) (Formatter, bool) {
+	f, ok := Formatters[name]
+	return f, ok
+}
