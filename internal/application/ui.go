@@ -4,12 +4,14 @@ import (
 	"fmt"
 
 	"github.com/mateconpizza/gm/internal/ui/formatter"
+	"github.com/mateconpizza/gm/internal/ui/frame"
 )
 
 type UI struct {
 	Format    string              `json:"format"                  yaml:"format"`
 	GlyphMode formatter.GlyphMode `json:"glyphs"                  yaml:"glyphs"`
 	Custom    *formatter.Glyphs   `json:"custom_glyphs,omitempty" yaml:"custom_glyphs,omitempty"`
+	Border    frame.Border        `json:"border"                  yaml:"border"`
 
 	formatter formatter.Formatter
 	glyphs    *formatter.Glyphs
@@ -20,6 +22,7 @@ func NewUI() *UI {
 	return &UI{
 		Format:    OutputFormat,
 		GlyphMode: formatter.GlyphDefault,
+		Border:    frame.BorderDefault,
 		formatter: fm,
 		glyphs:    formatter.NewGlyphs(formatter.GlyphDefault, nil),
 	}

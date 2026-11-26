@@ -1,34 +1,19 @@
 package frame
 
-var (
-	defaultBorder = NewBorders("+ ", "| ", "+ ", "+ ")
-	roundedCorner = NewBorders("╭─ ", "│  ", "├─ ", "╰─ ")
-	asciiBorder   = NewBorders("+- ", "|  ", "+- ", "+- ")
-	dottedBorder  = NewBorders(".. ", ".  ", ".. ", ".. ")
-	midDotted     = NewBorders("·· ", "·  ", "·· ", "·· ")
-	doubleBorder  = NewBorders("╔═ ", "║  ", "╠═ ", "╚═ ")
-	singleBorder  = NewBorders("┌─ ", "│  ", "├─ ", "└─ ")
-	simpleBorder  = NewBorders("- ", "| ", "- ", "- ")
-	smallBlock    = NewBorders("▪ ", "│ ", "▪ ", "▪ ")
-	smallBlock2   = NewBorders("▪ ", "| ", "▪ ", "▪ ")
-
-	dashedBorder        = NewBorders("-- ", "|  ", "-- ", "-- ")
-	artDecoBorder       = NewBorders("╓─ ", "║  ", "╠─ ", "╙─ ")
-	heavyBorder         = NewBorders("┏━ ", "┃  ", "┣━ ", "┗━ ")
-	solidSquareBorder   = NewBorders("╭ ", "│  ", "├ ", "╰ ")
-	hollowSquareBorder  = NewBorders("╭ ", "│  ", "├ ", "╰ ")
-	solidBulletBorder   = NewBorders("╭ ", "│  ", "├ ", "╰ ")
-	hollowBulletBorder  = NewBorders("╭ ", "│  ", "├ ", "╰ ")
-	hollowDiamondBorder = NewBorders("╭ ", "│  ", "├ ", "╰ ")
-	solidDiamondBorder  = NewBorders("╭ ", "│  ", "├ ", "╰ ")
-	plusSignBorder      = NewBorders("+ ", "| ", "+ ", "+ ")
-	noBorder            = NewBorders("", "", "", "")
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"unicode/utf8"
 )
 
-func setBorders(fb *FrameBorders) OptFn {
-	return func(o *Options) {
-		o.border = fb
-	}
+var ErrInvalidBorder = errors.New("invalid border")
+
+type FrameBorders struct {
+	Header, Row, Mid, Footer string
 }
 
 func NewBorders(header, row, mid, footer string) *FrameBorders {
@@ -40,162 +25,393 @@ func NewBorders(header, row, mid, footer string) *FrameBorders {
 	}
 }
 
-// WithBordersRoundedCorner borders
-//
-//	header: ╭─
-//	row:    │
-//	mid:    ├─
-//	footer: ╰─
-func WithBordersRoundedCorner() OptFn { return setBorders(roundedCorner) }
+type Border string
 
-// WithBordersASCII borders
-//
-//	header: +-
-//	row:    |
-//	mid:    +-
-//	footer: +-
-func WithBordersASCII() OptFn { return setBorders(asciiBorder) }
+func (b Border) String() string { return string(b) }
 
-// WithBordersDotted borders
-//
-//	header: ..
-//	row:    .
-//	mid:    ..
-//	footer: ..
-func WithBordersDotted() OptFn { return setBorders(dottedBorder) }
+const (
+	// BorderDefault uses the default ASCII-like border.
+	//
+	//	header: +
+	//	row:    |
+	//	mid:    +
+	//	footer: +
+	BorderDefault Border = "default"
 
-// WithBordersMidDotted borders
-//
-//	header: ··
-//	row:    ·
-//	mid:    ··
-//	footer: ··
-func WithBordersMidDotted() OptFn { return setBorders(midDotted) }
+	// BorderRoundedCorner uses rounded Unicode corners.
+	//
+	//	header: ╭─
+	//	row:    │
+	//	mid:    ├─
+	//	footer: ╰─
+	BorderRoundedCorner Border = "rounded"
 
-// WithBordersDouble borders
-//
-//	header: ╔═
-//	row:    ║
-//	mid:    ╠═
-//	footer: ╚═
-func WithBordersDouble() OptFn { return setBorders(doubleBorder) }
+	// BorderASCII uses plain ASCII characters.
+	//
+	//	header: +-
+	//	row:    |
+	//	mid:    +-
+	//	footer: +-
+	BorderASCII Border = "ascii"
 
-// WithBordersSingleLine borders
-//
-//	header: ┌─
-//	row:    │
-//	mid:    ├─
-//	footer: └─
-func WithBordersSingleLine() OptFn { return setBorders(singleBorder) }
+	// BorderDotted uses ASCII dots.
+	//
+	//	header: ..
+	//	row:    .
+	//	mid:    ..
+	//	footer: ..
+	BorderDotted Border = "dotted"
 
-// WithBordersSimple borders
-//
-//	header: -
-//	row:    |
-//	mid:    -
-//	footer: -
-func WithBordersSimple() OptFn { return setBorders(simpleBorder) }
+	// BorderMidDotted uses middle dot characters.
+	//
+	//	header: ··
+	//	row:    ·
+	//	mid:    ··
+	//	footer: ··
+	BorderMidDotted Border = "mid-dotted"
 
-// WithBordersDashed borders
-//
-//	header: --
-//	row:    |
-//	mid:    --
-//	footer: --
-func WithBordersDashed() OptFn { return setBorders(dashedBorder) }
+	// BorderDouble uses double-line Unicode characters.
+	//
+	//	header: ╔═
+	//	row:    ║
+	//	mid:    ╠═
+	//	footer: ╚═
+	BorderDouble Border = "double"
 
-// WithBordersArtDeco borders
-//
-//	header: ╓─
-//	row:    ║
-//	mid:    ╠─
-//	footer: ╙─
-func WithBordersArtDeco() OptFn { return setBorders(artDecoBorder) }
+	// BorderDoubleLeft uses Art Deco-inspired Unicode characters.
+	//
+	//	header: ╓─
+	//	row:    ║
+	//	mid:    ╠─
+	//	footer: ╙─
+	BorderDoubleLeft Border = "double-left"
 
-// WithBordersHeavy borders
-//
-//	header: ┏━
-//	row:    ┃
-//	mid:    ┣━
-//	footer: ┗━
-func WithBordersHeavy() OptFn { return setBorders(heavyBorder) }
+	// BorderSingle uses single-line Unicode characters.
+	//
+	//	header: ┌─
+	//	row:    │
+	//	mid:    ├─
+	//	footer: └─
+	BorderSingle Border = "single"
 
-// WithBordersSolidSquare borders
-//
-//	header: ╭
-//	row:    │
-//	mid:    ├
-//	footer: ╰
-func WithBordersSolidSquare() OptFn { return setBorders(solidSquareBorder) }
+	// BorderSimple uses simple ASCII characters.
+	//
+	//	header: -
+	//	row:    |
+	//	mid:    -
+	//	footer: -
+	BorderSimple Border = "simple"
 
-// WithBordersHollowSquare borders
-//
-//	header: ╭
-//	row:    │
-//	mid:    ├
-//	footer: ╰
-func WithBordersHollowSquare() OptFn { return setBorders(hollowSquareBorder) }
+	// BorderBlockSmall uses small block characters.
+	//
+	//	header: ▪
+	//	row:    │
+	//	mid:    ▪
+	//	footer: ▪
+	BorderBlockSmall Border = "block-small"
 
-// WithBordersSolidBullet borders
-//
-//	header: ╭
-//	row:    │
-//	mid:    ├
-//	footer: ╰
-func WithBordersSolidBullet() OptFn { return setBorders(solidBulletBorder) }
+	// BorderBlockSmall2 uses small block characters with an ASCII separator.
+	//
+	//	header: ▪
+	//	row:    |
+	//	mid:    ▪
+	//	footer: ▪
+	BorderBlockSmall2 Border = "block-small-2"
 
-// WithBordersHollowBullet borders
-//
-//	header: ╭
-//	row:    │
-//	mid:    ├
-//	footer: ╰
-func WithBordersHollowBullet() OptFn { return setBorders(hollowBulletBorder) }
+	// NoBorder disables border characters.
+	NoBorder Border = "none"
 
-// WithBordersHollowDiamond borders
-//
-//	header: ╭
-//	row:    │
-//	mid:    ├
-//	footer: ╰
-func WithBordersHollowDiamond() OptFn { return setBorders(hollowDiamondBorder) }
+	// BorderDashed uses dashed ASCII characters.
+	//
+	//	header: --
+	//	row:    |
+	//	mid:    --
+	//	footer: --
+	BorderDashed Border = "dashed"
 
-// WithBordersSolidDiamond borders
-//
-//	header: ╭
-//	row:    │
-//	mid:    ├
-//	footer: ╰
-func WithBordersSolidDiamond() OptFn { return setBorders(solidDiamondBorder) }
+	// BorderDashedRounded uses dashed rounded ASCII characters.
+	//
+	//	header: ╭╌
+	//	row:    ┆
+	//	mid:    ├╌
+	//	footer: ╰╌
+	BorderDashedRounded Border = "dashed-rounded"
 
-// WithBordersSmallBlock borders
-//
-//	header: ▪
-//	row:    │
-//	mid:    ▪
-//	footer: ▪
-func WithBordersSmallBlock() OptFn { return setBorders(smallBlock) }
+	// BorderHeavy uses heavy-line Unicode characters.
+	//
+	//	header: ┏━
+	//	row:    ┃
+	//	mid:    ┣━
+	//	footer: ┗━
+	BorderHeavy Border = "heavy"
 
-// WithBordersSmallBlock2 borders
-//
-//	header: ▪
-//	row:    |
-//	mid:    ▪
-//	footer: ▪
-func WithBordersSmallBlock2() OptFn { return setBorders(smallBlock2) }
+	// BorderPlusSign uses plus signs as border markers.
+	//
+	//	header: +
+	//	row:    |
+	//	mid:    +
+	//	footer: +
+	BorderPlusSign Border = "plus-sign"
 
-// WithBordersPlusSign borders
-//
-//	header: +
-//	row:    |
-//	mid:    +
-//	footer: +
-func WithBordersPlusSign() OptFn { return setBorders(plusSignBorder) }
+	// BorderDiamond uses solid diamond decorations.
+	//
+	//	header: ◆─
+	//	row:    │
+	//	mid:    ├─
+	//	footer: ◆─
+	BorderDiamond Border = "diamond"
 
-// WithBordersCustom sets a custom border.
-func WithBordersCustom(header, row, mid, footer string) OptFn {
-	return setBorders(NewBorders(header, row, mid, footer))
+	// BorderHollowDiamond uses hollow diamond decorations.
+	//
+	//	header: ◇─
+	//	row:    │
+	//	mid:    ├─
+	//	footer: ◇─
+	BorderHollowDiamond Border = "diamond-hollow"
+
+	// BorderCircle uses solid circle decorations.
+	//
+	//	header: ●─
+	//	row:    │
+	//	mid:    ├─
+	//	footer: ●─
+	BorderCircle Border = "circle"
+
+	// BorderChevron uses chevron decorations.
+	//
+	//	header: ›─
+	//	row:    │
+	//	mid:    ├─
+	//	footer: ›─
+	BorderChevron Border = "chevron"
+
+	// BorderComment.
+	//
+	//	header: #
+	//	row:    #
+	//	mid:    #
+	//	footer: #
+	BorderComment Border = "comment"
+
+	// BorderSlash.
+	//
+	//	header: //
+	//	row:    //
+	//	mid:    //
+	//	footer: //
+	BorderSlash Border = "slash"
+
+	// BorderTree.
+	//
+	//	header: ┌
+	//	row:    │
+	//	mid:    ├
+	//	footer: └
+	BorderTree Border = "tree"
+
+	// BorderBar.
+	//
+	//	header: ┃
+	//	row:    ┃
+	//	mid:    ┃
+	//	footer: ┃
+	BorderBar Border = "bar"
+
+	// BorderBarHeavy.
+	//
+	//	header: ▎
+	//	row:    ▎
+	//	mid:    ▎
+	//	footer: ▎
+	BorderBarHeavy Border = "bar-heavy"
+
+	// BorderBarLight.
+	//
+	//	header: │
+	//	row:    │
+	//	mid:    │
+	//	footer: │
+	BorderBarLight Border = "bar-light"
+
+	// BorderArrow.
+	//
+	//	header: ▸─
+	//	row:    │
+	//	mid:    ├─
+	//	footer: ▸─
+	BorderArrow Border = "arrow"
+
+	// BorderRoundedHeavy.
+	//
+	//	header: ╭━
+	//	row:    ┃
+	//	mid:    ┣━
+	//	footer: ╰━
+	BorderRoundedHeavy Border = "rounded-heavy"
+
+	// BorderLightDouble.
+	//
+	//	header: ╒═
+	//	row:    │
+	//	mid:    ╞═
+	//	footer: ╘═
+	BorderLightDouble Border = "light-double"
+
+	// BorderBoxDashed.
+	//
+	//	header: ┄┄
+	//	row:    ┆
+	//	mid:    ┄┄
+	//	footer: ┄┄
+	BorderBoxDashed Border = "box-dashed"
+
+	// BorderBoxDotted.
+	//
+	//	header: ┈┈
+	//	row:    │
+	//	mid:    ┈┈
+	//	footer: ┈┈
+	BorderBoxDotted Border = "box-dottet"
+)
+
+var registry = map[Border]*FrameBorders{
+	BorderDefault:       {"+ ", "| ", "+ ", "+ "},
+	BorderRoundedCorner: {"╭─ ", "│  ", "├─ ", "╰─ "},
+	BorderASCII:         {"+- ", "|  ", "+- ", "+- "},
+	BorderDotted:        {".. ", ".  ", ".. ", ".. "},
+	BorderMidDotted:     {"·· ", "·  ", "·· ", "·· "},
+	BorderDouble:        {"╔═ ", "║  ", "╠═ ", "╚═ "},
+	BorderSingle:        {"┌─ ", "│  ", "├─ ", "└─ "},
+	BorderSimple:        {"- ", "| ", "- ", "- "},
+	BorderBlockSmall:    {"▪ ", "│ ", "▪ ", "▪ "},
+	BorderBlockSmall2:   {"▪ ", "| ", "▪ ", "▪ "},
+	BorderDashed:        {"-- ", "|  ", "-- ", "-- "},
+	BorderDashedRounded: {"╭╌ ", "┆  ", "├╌ ", "╰╌ "},
+	BorderDoubleLeft:    {"╓─ ", "║  ", "╠─ ", "╙─ "},
+	BorderHeavy:         {"┏━ ", "┃  ", "┣━ ", "┗━ "},
+	BorderPlusSign:      {"+ ", "| ", "+ ", "+ "},
+
+	BorderRoundedHeavy: {"╭━ ", "┃  ", "┣━ ", "╰━ "},
+	BorderLightDouble:  {"╒═ ", "│  ", "╞═ ", "╘═ "},
+	BorderBoxDashed:    {"┄┄ ", "┆  ", "┄┄ ", "┄┄ "},
+	BorderBoxDotted:    {"┈┈ ", "┊  ", "┈┈ ", "┈┈ "},
+
+	BorderComment: {"# ", "# ", "# ", "# "},
+	BorderSlash:   {"// ", "// ", "// ", "// "},
+
+	// no horizontal line, just the side
+	BorderTree:     {"┌ ", "│ ", "├ ", "└ "},
+	BorderBar:      {"┃ ", "┃ ", "┃ ", "┃ "},
+	BorderBarLight: {"│ ", "│ ", "│ ", "│ "},
+	BorderBarHeavy: {"▎ ", "▎ ", "▎ ", "▎ "},
+	BorderArrow:    {"▸ ", "│ ", "▸ ", "▸ "},
+
+	BorderDiamond:       {"◆─ ", "│  ", "├─ ", "◆─ "},
+	BorderHollowDiamond: {"◇─ ", "│  ", "├─ ", "◇─ "},
+	BorderCircle:        {"●─ ", "│  ", "├─ ", "●─ "},
+	BorderChevron:       {"›─ ", "│  ", "├─ ", "›─ "},
+
+	NoBorder: {"", "", "", ""},
 }
 
-// WithNoBorders sets no border.
-func WithNoBorders() OptFn { return setBorders(noBorder) }
+func Borders() []string {
+	keys := make([]string, 0, len(registry))
+	for k := range registry {
+		keys = append(keys, string(k))
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func Lookup(border Border) (*FrameBorders, bool) {
+	b, ok := registry[border]
+	return b, ok
+}
+
+// Demo prints every registered border side by side, wrapping to new
+// rows when the terminal is too narrow for another column.
+func Demo(w io.Writer, width int) {
+	const gap = 3 // spaces between columns
+
+	type cell struct {
+		title string
+		lines []string
+		width int // widest visible line in the cell, title included
+	}
+
+	borders := Borders()
+	cells := make([]cell, 0, len(borders))
+
+	for _, name := range borders {
+		var buf bytes.Buffer
+
+		f := New(
+			WithBorder(Border(name)),
+			WithWriter(&buf),
+		)
+
+		f.Headerln("Header").
+			Rowln("Row").
+			Midln("Mid").
+			Footerln("Footer").
+			Flush()
+
+		c := cell{
+			title: name,
+			lines: strings.Split(strings.TrimRight(buf.String(), "\n"), "\n"),
+			width: utf8.RuneCountInString(name),
+		}
+		for _, l := range c.lines {
+			c.width = max(c.width, utf8.RuneCountInString(l))
+		}
+
+		cells = append(cells, c)
+	}
+
+	// add columns to the current row until the next one
+	// would overflow. A row always has at least one column.
+	for start := 0; start < len(cells); {
+		end, used := start, 0
+		for end < len(cells) {
+			next := cells[end].width + gap
+			if end > start && used+next > width {
+				break
+			}
+			used += next
+			end++
+		}
+
+		row := cells[start:end]
+
+		// title line, then one line per frame line
+		nlines := 0
+		titles := make([]string, len(row))
+		for i, c := range row {
+			titles[i] = padRight(c.title, c.width+gap)
+			nlines = max(nlines, len(c.lines))
+		}
+		fmt.Fprintln(w, strings.TrimRight(strings.Join(titles, ""), " "))
+
+		for i := range nlines {
+			var sb strings.Builder
+			for _, c := range row {
+				line := ""
+				if i < len(c.lines) {
+					line = c.lines[i]
+				}
+				sb.WriteString(padRight(line, c.width+gap))
+			}
+			fmt.Fprintln(w, strings.TrimRight(sb.String(), " "))
+		}
+
+		fmt.Fprintln(w) // blank line between rows of columns
+		start = end
+	}
+}
+
+func padRight(s string, n int) string {
+	if pad := n - utf8.RuneCountInString(s); pad > 0 {
+		return s + strings.Repeat(" ", pad)
+	}
+	return s
+}

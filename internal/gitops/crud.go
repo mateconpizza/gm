@@ -81,8 +81,8 @@ func NewGitCommandLogger(color bool) git.GitOpt {
 	return git.WithCmdLogger(func(w io.Writer, commands []string) {
 		c := p.BrightYellow.With(p.Italic)
 		headerFrame := frame.New(
-			frame.WithColorBorder(c.Sprint),
-			frame.WithBordersSmallBlock(),
+			frame.WithBorder(frame.BorderBlockSmall2),
+			frame.WithColor(c.Sprint),
 			frame.WithWriter(w),
 		)
 		commands[0] = filepath.Base(commands[0])

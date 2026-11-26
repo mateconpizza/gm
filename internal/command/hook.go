@@ -20,6 +20,7 @@ import (
 	"github.com/mateconpizza/gm/internal/locker"
 	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
+	"github.com/mateconpizza/gm/internal/ui/frame"
 	"github.com/mateconpizza/gm/internal/ui/txt"
 	"github.com/mateconpizza/gm/pkg/ansi"
 	"github.com/mateconpizza/gm/pkg/db"
@@ -509,6 +510,10 @@ func HookAppCfgVal(app *application.App) HookE {
 
 		fn := func(name, value string, opts []string) error {
 			return InvalidErr(app.Name, name, value, opts, application.ErrInvalidConfig)
+		}
+
+		if _, ok := frame.Lookup(app.UI.Border); !ok {
+			return fn("ui.border", app.UI.Border.String(), frame.Borders())
 		}
 
 		if err := application.LoadGlyphs(app); err != nil {

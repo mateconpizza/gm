@@ -39,7 +39,7 @@ func (ns *NotesStrategy) WithRepoName(s string) *NotesStrategy {
 func (ns *NotesStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([]byte, error) {
 	var (
 		bd      = frame.NewBorders("<!-- ", " ", "<!-", "-->")
-		f       = frame.New(frame.WithBorders(bd))
+		f       = frame.New(frame.WithFrameBorder(bd))
 		padding = 10
 		width   = terminal.NewSize().MinWidth()
 	)

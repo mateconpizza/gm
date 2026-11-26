@@ -96,7 +96,7 @@ func Print(ctx context.Context, c *ui.Console, bs []*bookmark.Bookmark, fn forma
 func Notes(ctx context.Context, c *ui.Console, bs []*bookmark.Bookmark) error {
 	f := frame.New(
 		frame.WithWriter(c.Writer()),
-		frame.WithBorders(frame.NewBorders("# ", "", "## ", "")),
+		frame.WithFrameBorder(frame.NewBorders("# ", "", "## ", "")),
 	)
 
 	w := c.MinWidth()
@@ -443,9 +443,6 @@ func RepoStats(ctx context.Context, d *deps.Deps, gitInfo GitInfoFunc) error {
 
 		return nil
 	}
-
-	f := d.Console().Frame()
-	f.SetBorders(frame.WithBordersSmallBlock2())
 
 	s, err := dbops.RepoInfo(ctx, d)
 	if err != nil {

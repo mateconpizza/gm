@@ -61,7 +61,7 @@ func (bs *BookmarkStrategy) WithAppName(s string) *BookmarkStrategy {
 func (bs *BookmarkStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([]byte, error) {
 	var (
 		pad   = 10
-		f     = frame.New(frame.WithBordersCustom("# ", "# ", "# ", "# "))
+		f     = frame.New(frame.WithBorder(frame.BorderComment))
 		char  = "-"
 		width = terminal.NewSize().MinWidth()
 	)

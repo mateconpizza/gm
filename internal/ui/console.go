@@ -70,8 +70,10 @@ func NewConsole(opts ...Option) *Console {
 }
 
 func NewDefaultConsole(app *application.App, fn func(error)) *Console {
-	g := app.Glyphs()
 	color := app.Flags.Color
+	logger := app.Logger().With("cmp", "console")
+
+	g := app.Glyphs()
 	c := NewConsole(
 		WithColor(color),
 		WithDefaultTerminal(app, fn),
@@ -81,7 +83,10 @@ func NewDefaultConsole(app *application.App, fn func(error)) *Console {
 
 	p := c.Palette()
 	frameOpts := []frame.OptFn{
-		frame.WithColorBorder(p.Gray.Sprint),
+		frame.WithColor(p.Dim.Sprint),
+	}
+	if b, ok := frame.Lookup(app.UI.Border); ok {
+		frameOpts = append(frameOpts, frame.WithFrameBorder(b))
 	}
 
 	if color {
@@ -97,6 +102,11 @@ func NewDefaultConsole(app *application.App, fn func(error)) *Console {
 		)
 	}
 	c.frame = frame.New(frameOpts...)
+
+	logger.Debug("console initialized",
+		"color", color,
+		"border", app.UI.Border,
+	)
 
 	return c
 }
