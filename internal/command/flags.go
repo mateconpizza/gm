@@ -35,12 +35,12 @@ commands:
 {{- if hasFlags .}}
 
 flags:
-{{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}
+{{flagUsages .LocalFlags | trimTrailingWhitespaces}}
 {{- end}}
 {{- if .HasAvailableInheritedFlags}}
 
 global:
-{{.InheritedFlags.FlagUsages | trimTrailingWhitespaces}}
+{{flagUsages .InheritedFlags | trimTrailingWhitespaces}}
 {{- end}}
 `
 
@@ -115,7 +115,7 @@ func FlagFilter(c *cobra.Command, app *application.App, supported []string) {
 	PrependHookE(c, HookFlagValidation("filter", supported))
 }
 
-func HasFlags(c *cobra.Command) bool {
+func TemplateHasFlags(c *cobra.Command) bool {
 	hasVisible := false
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		if !f.Hidden {
@@ -123,6 +123,50 @@ func HasFlags(c *cobra.Command) bool {
 		}
 	})
 	return hasVisible
+}
+
+const (
+	boolHint = "[=true|false]"
+	flagGap  = 4
+)
+
+// TemplateFlagUsages is fs.TemplateFlagUsages() without the bool hint, re-aligned.
+func TemplateFlagUsages(fs *pflag.FlagSet) string {
+	// FIX: https://github.com/spf13/pflag/issues/454
+	lines := strings.Split(
+		strings.ReplaceAll(fs.FlagUsages(), boolHint, ""),
+		"\n",
+	)
+
+	var oldCol, newCol int
+
+	// find the original and adjusted description columns.
+	for _, line := range lines {
+		end, start, ok := splitFlagLine(line)
+		if !ok {
+			continue
+		}
+
+		oldCol = start
+		newCol = max(newCol, end+flagGap)
+	}
+
+	// re-align descriptions and wrapped lines.
+	for i, line := range lines {
+		end, start, ok := splitFlagLine(line)
+		switch {
+		case ok:
+			lines[i] = line[:end] +
+				strings.Repeat(" ", newCol-end) +
+				line[start:]
+
+		case strings.TrimSpace(line) != "" &&
+			len(line)-len(strings.TrimLeft(line, " ")) == oldCol:
+			lines[i] = strings.Repeat(" ", newCol) + strings.TrimLeft(line, " ")
+		}
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 func HideFlag(c *cobra.Command, names ...string) {
@@ -225,4 +269,24 @@ func WrapFields(fields []string, sep string, maxLen int) string {
 
 	sb.WriteString(line)
 	return sb.String()
+}
+
+// splitFlagLine finds, in a pflag help line, where the flag part ends and
+// where the description starts. pflag separates them with at least 3 spaces.
+func splitFlagLine(l string) (end, start int, ok bool) {
+	trimmed := strings.TrimLeft(l, " ")
+	lead := len(l) - len(trimmed)
+	if lead > 6 || !strings.HasPrefix(trimmed, "-") {
+		return 0, 0, false
+	}
+
+	i := strings.Index(trimmed, "   ")
+	if i < 0 {
+		return 0, 0, false
+	}
+
+	end = lead + i
+	start = len(l) - len(strings.TrimLeft(l[end:], " "))
+
+	return end, start, true
 }
