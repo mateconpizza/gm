@@ -96,6 +96,18 @@ func ChainHooks(hooks ...HookE) HookE {
 	}
 }
 
+// PrependHookE adds hooks before the command's existing PreRunE.
+func PrependHookE(c *cobra.Command, hooks ...HookE) {
+	hooks = append(hooks, HookE(c.PreRunE))
+	c.PreRunE = ChainHooks(hooks...)
+}
+
+// AppendHookE adds hooks after the command's existing PreRunE.
+func AppendHookE(c *cobra.Command, hooks ...HookE) {
+	hooks = append([]HookE{HookE(c.PreRunE)}, hooks...)
+	c.PreRunE = ChainHooks(hooks...)
+}
+
 // HookEnsureDatabase ensures the database exists before command execution.
 // Skips check for unlock operations and commands annotated with "skip-db-check".
 // Returns an error if database is missing, locked, or needs initialization.
@@ -437,14 +449,21 @@ func HookFormatter(app *application.App) HookE {
 	}
 }
 
-func HookValidateFlags(flag *string, supported []string) HookE {
-	return func(cmd *cobra.Command, args []string) error {
-		if !slices.Contains(supported, *flag) {
-			return fmt.Errorf("%w %q; valid options: %s",
-				ErrInvalidOption,
-				*flag,
-				strings.Join(supported, ", "))
+func HookFlagValidation(name string, supported []string) HookE {
+	return func(cmd *cobra.Command, _ []string) error {
+		if !cmd.Flags().Changed(name) {
+			return nil
 		}
+
+		value, err := cmd.Flags().GetString(name)
+		if err != nil {
+			return err
+		}
+
+		if !slices.Contains(supported, value) {
+			return InvalidErr(application.Name, "--"+name, value, supported, ErrInvalidOption)
+		}
+
 		return nil
 	}
 }
@@ -564,6 +583,15 @@ func HookGitLoggingStatus(app *application.App) Hook {
 func HookGitStatus(app *application.App) Hook {
 	return func(cmd *cobra.Command, args []string) {
 		fmt.Fprintln(os.Stdout, app.Git.Status())
+	}
+}
+
+func HookCompletion(opts []string) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		if len(args) > 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		return opts, cobra.ShellCompDirectiveNoFileComp
 	}
 }
 

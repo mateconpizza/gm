@@ -198,8 +198,8 @@ func flagsMarkdown(c *cobra.Command, app *application.App) {
 	_ = f.MarkHidden("type")
 
 	c.PreRunE = command.ChainHooks(
-		command.HookValidateFlags(&app.Flags.Summary, bookio.SupportedSummary),
-		command.HookValidateFlags(&app.Flags.Glyphs, bookio.SupportedGlyphs),
-		command.HookValidateFlags(&app.Flags.Type, bookio.SupportedTypes),
+		command.HookFlagValidation("summary", bookio.SupportedSummary),
+		command.HookFlagValidation("glyphs", bookio.SupportedGlyphs),
+		command.HookFlagValidation("type", bookio.SupportedTypes),
 	)
 }

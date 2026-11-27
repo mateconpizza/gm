@@ -49,6 +49,7 @@ func FlagOutput(c *cobra.Command, app *application.App, def string, supported []
 	FlagCompletion(c, "output", func(cmd *cobra.Command) ([]string, error) {
 		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("output", supported))
 }
 
 func FlagFields(c *cobra.Command, app *application.App, supported []string) {
@@ -56,6 +57,7 @@ func FlagFields(c *cobra.Command, app *application.App, supported []string) {
 	FlagCompletion(c, "fields", func(cmd *cobra.Command) ([]string, error) {
 		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("fields", supported))
 }
 
 func FlagDBRequired(c *cobra.Command, app *application.App) {
@@ -91,6 +93,7 @@ func FlagsFormat(c *cobra.Command, app *application.App, supported []string) {
 	FlagCompletion(c, "format", func(cmd *cobra.Command) ([]string, error) {
 		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("format", supported))
 }
 
 func FlagMenu(c *cobra.Command, app *application.App) {
@@ -109,6 +112,7 @@ func FlagFilter(c *cobra.Command, app *application.App, supported []string) {
 	FlagCompletion(c, "filter", func(cmd *cobra.Command) ([]string, error) {
 		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("filter", supported))
 }
 
 func HasFlags(c *cobra.Command) bool {
