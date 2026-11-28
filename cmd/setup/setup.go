@@ -13,7 +13,6 @@ import (
 	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/command"
 	"github.com/mateconpizza/gm/internal/dbops"
-	"github.com/mateconpizza/gm/internal/deps"
 	"github.com/mateconpizza/gm/internal/gitops"
 	"github.com/mateconpizza/gm/internal/ui"
 	"github.com/mateconpizza/gm/internal/ui/txt"
@@ -40,14 +39,7 @@ var InitCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("failed to get config: %w", err)
 		}
-
-		return initializeAction(
-			cmd.Context(),
-			deps.New(
-				deps.WithApplication(app),
-				deps.WithConsole(ui.NewDefaultConsole(app, app.Exit)),
-			),
-		)
+		return initializeAction(cmd.Context(), app, ui.NewDefaultConsole(app, app.Exit))
 	},
 }
 
@@ -55,13 +47,8 @@ func NewCmd(_ *application.App) *cobra.Command {
 	return InitCmd
 }
 
-func initializeAction(ctx context.Context, d *deps.Deps) error {
-	app, err := d.Application(ctx)
-	if err != nil {
-		return err
-	}
-
-	c, p := d.Console(), d.Console().Palette()
+func initializeAction(ctx context.Context, app *application.App, c *ui.Console) error {
+	p := c.Palette()
 
 	// announce app version
 	header := func() string { return p.BrightYellow.Wrap(c.Glyphs().Square+" ", p.Bold) }
@@ -78,9 +65,8 @@ func initializeAction(ctx context.Context, d *deps.Deps) error {
 	if err != nil {
 		return fmt.Errorf("database init failed: %w", err)
 	}
-	d.WithRepo(r)
 
-	if err := dbops.MigrationsStatus(ctx, d); err != nil {
+	if err := dbops.MigrationsStatus(ctx, r, app, c); err != nil {
 		return err
 	}
 	defer r.Close()
@@ -135,7 +121,7 @@ func InitAppPostFunc(cmd *cobra.Command, _ []string) error {
 	gr := gitops.NewRepo(gm, r.BaseName(), app.Session(), app.Flags.Color)
 	gitops.RegisterHooks(r, app, gm, gr)
 
-	if err := gitops.Track(ctx, r, app, gm, gr); err != nil {
+	if err := gitops.Track(ctx, r, app, gm, gr, false); err != nil {
 		return err
 	}
 

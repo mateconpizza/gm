@@ -97,7 +97,7 @@ func (bs *BookmarkStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([
 }
 
 func (bs *BookmarkStrategy) ParseBuffer(ctx context.Context, l *slog.Logger, buf []byte, old *bookmark.Bookmark) (*bookmark.Bookmark, error) {
-	log := l.With("fn", "parse-buffer")
+	log := l.With("stage", "parse-buffer", "strategy", "bookmark")
 
 	parse := bs.parseBuffer
 	if parse == nil {
@@ -139,6 +139,7 @@ func formatVersion(v string) string {
 type spinner interface {
 	Start(ctx context.Context)
 	Done(mesg ...string)
+	UpdatePrefix(s string)
 }
 
 func defaultParseBuffer(ctx context.Context, log *slog.Logger, buf []byte, original *bookmark.Bookmark, sp spinner) (*bookmark.Bookmark, error) {

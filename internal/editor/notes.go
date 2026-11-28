@@ -68,7 +68,7 @@ func (ns *NotesStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([]by
 }
 
 func (ns *NotesStrategy) ParseBuffer(ctx context.Context, l *slog.Logger, buf []byte, old *bookmark.Bookmark) (*bookmark.Bookmark, error) {
-	log := l.With("fn", "parse-buffer", "strategy", "notes", "id", old.ID)
+	log := l.With("stage", "parse-buffer", "strategy", "notes", "id", old.ID)
 
 	editedNotes := txt.ExtractBlockBytesRaw(buf, ns.sectionMarker, "")
 	if bytes.Equal([]byte(old.Notes), editedNotes) {

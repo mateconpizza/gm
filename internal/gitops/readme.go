@@ -55,7 +55,7 @@ func ReadmeOpts(app *application.App, repo string) *ReadmeCfg {
 // setReadme updates the README configuration and synchronizes Git
 // repositories.
 func setReadme(ctx context.Context, app *application.App, c console, enabled bool) error {
-	log := app.Logger().With("fn", "set-readme", "enabled", enabled)
+	log := app.Logger().With("stage", "set-readme", "enabled", enabled)
 
 	app.Git.Readme.Enabled = enabled
 
@@ -179,7 +179,7 @@ func removeReadmes(ctx context.Context, app *application.App, dbs []string) erro
 }
 
 func readReadme(ctx context.Context, app *application.App) error {
-	log := app.Logger().With("fn", "read-readme", "db", app.DBBaseName())
+	log := app.Logger().With("stage", "read-readme", "db", app.DBBaseName())
 
 	c, err := Cipher(app)(ctx)
 	if err != nil {
@@ -205,7 +205,7 @@ func readReadme(ctx context.Context, app *application.App) error {
 }
 
 func setupReadme(ctx context.Context, app *application.App, c console) error {
-	log := app.Logger().With("fn", "setup-readme", "db", app.DBBaseName())
+	log := app.Logger().With("stage", "setup-readme", "db", app.DBBaseName())
 
 	r := app.Git.Readme
 	log.Debug("setting up readme", "enabled", r.Enabled, "summary", r.Summary, "glyphs", r.Glyphs)

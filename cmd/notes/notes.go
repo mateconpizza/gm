@@ -45,6 +45,7 @@ func NewCmd(app *application.App) *cobra.Command {
 
 			m := setupMenu(
 				app,
+				menu.WithLogger(app.Logger().With("op", "select-notes")),
 				menu.WithHeaderKeymaps(),
 				menu.WithKeybinds(
 					kb.New(k.Edit.Bind, k.Edit.Desc).WithExecute("edit notes"),
@@ -80,7 +81,10 @@ func newEditNotesCmd(app *application.App) *cobra.Command {
 			return command.Execute(
 				cmd.Context(),
 				args,
-				setupMenu(app, menu.WithKeybinds(menu.KeymapTogglePreview())),
+				setupMenu(app,
+					menu.WithKeybinds(menu.KeymapTogglePreview()),
+					menu.WithLogger(app.Logger().With("op", "edit-notes")),
+				),
 				handler.Edit(cmd.Context(), editor.NewNotesStrategy().
 					WithRepoName(app.DBBaseName())))
 		},

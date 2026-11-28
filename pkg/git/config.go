@@ -8,7 +8,7 @@ import (
 	"os"
 )
 
-var ErrManagerNotSet = errors.New("git: manager is not set")
+var ErrManagerNotSet = errors.New("git: manager not set")
 
 type (
 	Readme struct {
@@ -78,7 +78,7 @@ func (c *Config) Load() {
 	if !c.Log {
 		c.writer = io.Discard
 	}
-	slog.Info("git initialized",
+	slog.Debug("git initialized",
 		"log_enabled", c.Log,
 		"writer", fmt.Sprintf("%T", c.writer),
 	)

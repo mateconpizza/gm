@@ -28,7 +28,7 @@ type FakeGitExecuter struct {
 	tokenResponses []FakeTokenResponse
 }
 
-func NewFakeGitExecuter() *FakeGitExecuter { return &FakeGitExecuter{} }
+func NewGitFakeExecuter() *FakeGitExecuter { return &FakeGitExecuter{} }
 
 func (f *FakeGitExecuter) Output(ctx context.Context, dir string, args ...string) (string, error) {
 	cmds := append([]string(nil), args...) // defensive copy - args' backing array can be reused by the caller
@@ -90,4 +90,23 @@ func NewGit(t *testing.T, path string, opts ...git.GitOpt) *git.Git {
 	t.Helper()
 	g, _ := git.New(path, opts...)
 	return g
+}
+
+func NewGitMgr(t *testing.T, fake *FakeGitExecuter) (*git.Mgr, *git.Repo) {
+	t.Helper()
+
+	g, err := git.New(t.TempDir(), git.WithExecuter(fake.Run))
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+
+	m, err := git.NewManager(t.TempDir(), git.WithGit(g))
+	if err != nil {
+		t.Fatalf("NewManager() error = %v", err)
+	}
+
+	var opts []git.RepoOptFunc
+	gr := m.NewRepo("myrepo", opts...)
+
+	return m, gr
 }

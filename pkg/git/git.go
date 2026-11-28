@@ -63,7 +63,7 @@ func NewPreCommit(l *slog.Logger) *PreCommit {
 func (pc *PreCommit) Reset()         { pc.hooks = make([]*Hook, 0) }
 func (pc *PreCommit) Hooks() []*Hook { return pc.hooks }
 func (pc *PreCommit) Register(h ...*Hook) {
-	log := pc.logger.With("fn", "register-hooks")
+	log := pc.logger.With("stage", "register-hooks")
 
 	for _, hook := range h {
 		if hook == nil {
@@ -255,7 +255,7 @@ func (g *Git) UnpushedCommits(ctx context.Context) (int, error) {
 }
 
 func (g *Git) Push(ctx context.Context) error {
-	log := g.logger.With("fn", "push", "path", g.fullpath)
+	log := g.logger.With("stage", "push", "path", g.fullpath)
 
 	// check if remote exists
 	remotes, err := g.cmd.Output(ctx, g.fullpath, "remote")
@@ -401,7 +401,7 @@ func (g *Git) commitIfChanged(ctx context.Context, msg CommitMessage) error {
 		return err
 	}
 
-	log := g.logger.With("fn", "commit-if-changed", "path", g.fullpath)
+	log := g.logger.With("stage", "commit-if-changed", "path", g.fullpath)
 
 	if err := g.runHooks(ctx, g.preCommit.hooks); err != nil {
 		return err

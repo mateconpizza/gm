@@ -58,7 +58,7 @@ func Info(ctx context.Context, d *deps.Deps) (string, error) {
 	var t string
 	switch rc.Format {
 	case RepoFormatYAML:
-		t = p.Orange.Wrap("YAML", p.Bold)
+		t = p.Red.Wrap("YAML", p.Bold)
 	default:
 		t = p.BrightCyan.Wrap("JSON", p.Bold)
 	}
@@ -99,9 +99,9 @@ func Info(ctx context.Context, d *deps.Deps) (string, error) {
 
 	// enable status
 	if app.GitEnabled() {
-		f.Success(txt.PaddedLine("sync:", p.BrightGreen.Sprint("true"))).Ln()
+		f.Footerln(txt.PaddedLine("sync:", p.BrightGreen.Sprint("true")))
 	} else {
-		f.Error(txt.PaddedLine("sync:", p.BrightRed.Sprint("false"))).Ln()
+		f.Footerln(txt.PaddedLine("sync:", p.BrightRed.Sprint("false")))
 	}
 
 	return f.StringReset(), nil

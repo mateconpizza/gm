@@ -61,6 +61,7 @@ func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 	p := fm.Menu.Placeholder()
 	fm.Menu.Opts = append(
 		fm.Menu.Opts,
+		menu.WithLogger(app.Logger().With("op", "url-params")),
 		menu.WithMultiSelection(),
 		menu.WithHeader("select record/s"),
 		menu.WithHeaderLabel(" parameters highlighted "),

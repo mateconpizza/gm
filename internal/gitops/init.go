@@ -91,7 +91,7 @@ func initHeader(c *ui.Console) {
 		case "GPG":
 			c = p.BrightBlue
 		case "YAML":
-			c = p.Orange
+			c = p.Red
 		}
 		f.Midln(txt.PaddedLineWithWidth(c.Wrap(s.Type, p.Bold), s.Desc, 5))
 	}

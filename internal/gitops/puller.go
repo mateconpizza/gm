@@ -47,7 +47,7 @@ func NewPuller(c *ui.Console, srcDir, dstDir string, opts ...PullerOpt) *GitPull
 		dstDir:  dstDir,
 		console: c,
 		writer:  os.Stdout,
-		logger:  slog.Default(),
+		logger:  slog.New(slog.DiscardHandler),
 	}
 	for _, opt := range opts {
 		opt(gp)
@@ -65,7 +65,7 @@ func (gp *GitPuller) Repos() []*git.Repo { return gp.repos }
 // Pull pulls bookmarks from remote git repository and replicate the
 // repositories as databases.
 func (gp *GitPuller) Pull(sess *session.Session) error {
-	log := gp.logger.With("fn", "pull", "src", gp.srcDir, "dst", gp.dstDir)
+	log := gp.log().With("stage", "pull", "src", gp.srcDir, "dst", gp.dstDir)
 	log.Debug("starting pull")
 
 	if err := gp.scan(); err != nil {
@@ -89,7 +89,7 @@ func (gp *GitPuller) Pull(sess *session.Session) error {
 
 // Read read bookmarks in the repository.
 func (gp *GitPuller) Read(ctx context.Context, gr *git.Repo) error {
-	log := gp.logger.With("fn", "read", "repo", gr.Name())
+	log := gp.log().With("stage", "read", "repo", gr.Name())
 
 	_, err := gr.Stats()
 	if err != nil {
@@ -104,7 +104,7 @@ func (gp *GitPuller) Read(ctx context.Context, gr *git.Repo) error {
 }
 
 func (gp *GitPuller) selection(ctx context.Context, m Menu, t Terminal) error {
-	log := gp.logger.With("fn", "selection")
+	log := gp.log().With("op", "selection")
 
 	opts := []string{"yes", "no"}
 	n := len(gp.found)
@@ -138,7 +138,7 @@ func (gp *GitPuller) selection(ctx context.Context, m Menu, t Terminal) error {
 
 // printDetails outputs a repository's metadata profile and summary metrics.
 func (gp *GitPuller) printDetails(gr *git.Repo) error {
-	log := gp.logger.With("fn", "print-details", "repo", gr.Name())
+	log := gp.log().With("stage", "print-details", "repo", gr.Name())
 
 	f, p := gp.console.Frame(), gp.console.Palette()
 	f.Rowln().Info(p.Bold.Sprintf("Repository %q\n", gr.Name()))
@@ -163,7 +163,7 @@ func (gp *GitPuller) printDetails(gr *git.Repo) error {
 
 // scan finds matching subdirectories in the working root.
 func (gp *GitPuller) scan() error {
-	log := gp.logger.With("fn", "scan", "src", gp.srcDir)
+	log := gp.log().With("op", "scan", "src", gp.srcDir)
 
 	repos, err := files.ListRootFolders(gp.srcDir, ".git")
 	if err != nil {
@@ -182,8 +182,8 @@ func (gp *GitPuller) scan() error {
 
 // loadAll discovers and loads metadata for all available repositories.
 func (gp *GitPuller) loadAll(sess *session.Session) error {
-	log := gp.logger.With("fn", "load-all")
-	ops := NewRepoOps(sess, WithRepoOpsLogger(gp.logger))
+	log := gp.log().With("op", "load-all")
+	ops := NewRepoOps(sess, WithRepoOpsLogger(gp.log()))
 
 	for _, repoName := range gp.found {
 		fullpath := filepath.Join(gp.srcDir, repoName)
@@ -201,6 +201,13 @@ func (gp *GitPuller) loadAll(sess *session.Session) error {
 	log.Debug("repos loaded", "count", len(gp.repos))
 
 	return nil
+}
+
+func (gp *GitPuller) log() *slog.Logger {
+	if gp.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return gp.logger
 }
 
 // printStats writes repository metadata to the user interface.
@@ -248,7 +255,7 @@ func printHeader(rp *GitPuller, rc RepoConfig) {
 
 	t := p.BrightCyan.Sprint(RepoFormatJSON)
 	if rc.Format == RepoFormatYAML {
-		t = p.Orange.Sprint(RepoFormatYAML)
+		t = p.Red.Sprint(RepoFormatYAML)
 	}
 
 	for _, gr := range rp.repos {

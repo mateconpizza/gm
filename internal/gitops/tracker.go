@@ -21,22 +21,8 @@ import (
 	"github.com/mateconpizza/gm/pkg/git"
 )
 
-func NewTrack(ctx context.Context, d *deps.Deps) error {
-	app, err := d.Application(ctx)
-	if err != nil {
-		return err
-	}
-
-	r, err := db.Open(ctx, app.Path.DB())
-	if err != nil {
-		return err
-	}
+func NewTrack(ctx context.Context, r *db.SQLite, app *application.App, c *ui.Console, gm *git.Mgr, force bool) error {
 	defer r.Close()
-
-	gm, err := app.Git.Manager()
-	if err != nil {
-		return err
-	}
 
 	sess := app.Session().
 		WithConfirmation(true).
@@ -45,20 +31,19 @@ func NewTrack(ctx context.Context, d *deps.Deps) error {
 	gr := NewRepo(gm, r.BaseName(), sess, app.Flags.Color)
 	RegisterHooks(r, app, gm, gr)
 
-	c := d.Console()
 	if gm.IsTracked(gr.Name()) {
 		fmt.Fprint(c.Writer(), c.Info(fmt.Sprintf("%q is already tracked\n", gr.Name())))
 	}
 
-	if err := Track(ctx, r, app, gm, gr); err != nil {
+	if err := Track(ctx, r, app, gm, gr, force); err != nil {
 		return err
 	}
 
 	return c.Print(ctx, c.SuccessMesg(fmt.Sprintf("database %q tracked\n", gr.Name())))
 }
 
-func Track(ctx context.Context, r store, app *application.App, gm *git.Mgr, gr *git.Repo) error {
-	if gm.IsTracked(gr.Name()) {
+func Track(ctx context.Context, r store, app *application.App, gm *git.Mgr, gr *git.Repo, force bool) error {
+	if gm.IsTracked(gr.Name()) && !force {
 		return fmt.Errorf("%w: %q", git.ErrGitTracked, gr.Name())
 	}
 
@@ -115,7 +100,7 @@ func TrackStatus(c *ui.Console, gm *git.Mgr, gr *git.Repo, f RepoFormat) string 
 	var repoType string
 	switch f {
 	case RepoFormatYAML:
-		repoType = p.Orange.Sprint(RepoFormatYAML + " ")
+		repoType = p.Red.Sprint(RepoFormatYAML + " ")
 	case RepoFormatJSON:
 		repoType = p.BrightMagenta.Sprint(RepoFormatJSON + " ")
 	}
@@ -130,12 +115,8 @@ func TrackStatus(c *ui.Console, gm *git.Mgr, gr *git.Repo, f RepoFormat) string 
 	return c.Success(sb.String() + "\n").String()
 }
 
-func TrackMgr(ctx context.Context, app *application.App, gm *git.Mgr, c *ui.Console, dbFiles []string) error {
-	log := app.Logger().With(
-		"op", "track-databases",
-		"cmp", "gitops",
-		"fn", "track-mgr",
-	)
+func TrackMgr(ctx context.Context, app *application.App, gm *git.Mgr, c *ui.Console, dbFiles []string, log *slog.Logger) error {
+	log = log.With("cmp", "gitops", "stage", "track-mgr")
 
 	log.Debug("starting database tracking", "available", len(dbFiles))
 
@@ -222,7 +203,7 @@ func TrackMgr(ctx context.Context, app *application.App, gm *git.Mgr, c *ui.Cons
 
 		dbLog.Debug("tracking database")
 
-		if err := Track(ctx, r, app, gm, gr); err != nil {
+		if err := Track(ctx, r, app, gm, gr, false); err != nil {
 			r.Close()
 			dbLog.Error("failed to track database", "error", err)
 			return err

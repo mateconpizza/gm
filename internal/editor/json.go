@@ -21,7 +21,7 @@ func (js *JSONStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([]byt
 }
 
 func (js *JSONStrategy) ParseBuffer(ctx context.Context, l *slog.Logger, buf []byte, old *bookmark.Bookmark) (*bookmark.Bookmark, error) {
-	log := l.With("fn", "parse-buffer", "strategy", "json", "id", old.ID)
+	log := l.With("stage", "parse-buffer", "strategy", js.FileType(), "id", old.ID)
 
 	oldBytes := bytes.TrimRight(old.Bytes(), "\n")
 	freshBytes := bytes.TrimRight(buf, "\n")

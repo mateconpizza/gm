@@ -2,6 +2,7 @@ package git
 
 import (
 	"errors"
+	"log/slog"
 	"slices"
 	"testing"
 )
@@ -99,7 +100,7 @@ func TestTracker(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			tracker := newTracker(t.TempDir())
+			tracker := newTracker(t.TempDir(), slog.New(slog.DiscardHandler))
 			tracker.file.value = tt.repos
 
 			err := tt.action(tracker)

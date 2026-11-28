@@ -31,7 +31,7 @@ func (ys *YAMLStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([]byt
 }
 
 func (ys *YAMLStrategy) ParseBuffer(ctx context.Context, l *slog.Logger, buf []byte, old *bookmark.Bookmark) (*bookmark.Bookmark, error) {
-	log := l.With("fn", "parse-buffer", "strategy", "yaml", "id", old.ID)
+	log := l.With("stage", "parse-buffer", "strategy", ys.FileType(), "id", old.ID)
 
 	oldBytes, err := ys.marshal(old.Record())
 	if err != nil {

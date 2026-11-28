@@ -28,7 +28,7 @@ func NewCmd(app *application.App) *cobra.Command {
 			return command.Execute(
 				cmd.Context(),
 				args,
-				setupMenu(app),
+				setupMenu(app, menu.WithLogger(app.Logger().With("op", "url-archive"))),
 				handler.WaybackList,
 				handler.WithSnapshots,
 			)
@@ -55,7 +55,7 @@ func newLookupCmd(app *application.App) *cobra.Command {
 			return command.Execute(
 				cmd.Context(),
 				args,
-				setupMenu(app),
+				setupMenu(app, menu.WithLogger(app.Logger().With("op", "url-archive-fetch"))),
 				handler.WaybackLookup,
 			)
 		},
@@ -77,13 +77,14 @@ func newLookupCmd(app *application.App) *cobra.Command {
 
 func newSaveCmd(app *application.App) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "add",
-		Short: "wayback request",
+		Use:     "new",
+		Short:   "wayback request",
+		Aliases: []string{"add"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return command.Execute(
 				cmd.Context(),
 				args,
-				setupMenu(app),
+				setupMenu(app, menu.WithLogger(app.Logger().With("op", "url-archive-request"))),
 				handler.WaybackMakeSnapshot,
 				handler.WithoutSnapshots,
 			)

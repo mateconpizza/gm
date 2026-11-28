@@ -1,10 +1,13 @@
 package gitcmd
 
 import (
+	"context"
+
 	"github.com/spf13/cobra"
 
 	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/command"
+	"github.com/mateconpizza/gm/internal/deps"
 	"github.com/mateconpizza/gm/internal/gitops"
 	"github.com/mateconpizza/gm/internal/ui"
 )
@@ -31,13 +34,25 @@ func newTrackerCmd(app *application.App) *cobra.Command {
 	return c
 }
 
-func newTrackCmd(_ *application.App) *cobra.Command {
+func newTrackCmd(app *application.App) *cobra.Command {
 	c := &cobra.Command{
 		Use:     "track",
 		Short:   "track a database",
 		Aliases: []string{"add", "new"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return command.Run(cmd.Context(), args, gitops.NewTrack)
+			return command.Run(cmd.Context(), args, func(ctx context.Context, d *deps.Deps) error {
+				r, err := d.Repository()
+				if err != nil {
+					return err
+				}
+
+				gm, err := app.Git.Manager()
+				if err != nil {
+					return err
+				}
+
+				return gitops.NewTrack(cmd.Context(), r, app, ui.NewDefaultConsole(app, app.Exit), gm, app.Flags.Force)
+			})
 		},
 	}
 

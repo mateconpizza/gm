@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -106,8 +107,9 @@ func newInitRepoCmd(app *application.App) *cobra.Command {
 				if err != nil {
 					return err
 				}
-
 				app.Git.SetManager(gm)
+
+				log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 
 				c := d.Console()
 				if err := gitops.Init(cmd.Context(), app, c); err != nil {
@@ -116,7 +118,7 @@ func newInitRepoCmd(app *application.App) *cobra.Command {
 
 				fmt.Fprintln(os.Stdout)
 
-				return gitops.TrackMgr(cmd.Context(), app, gm, c, app.Databases())
+				return gitops.TrackMgr(cmd.Context(), app, gm, c, app.Databases(), log)
 			})
 		},
 	}
@@ -179,7 +181,7 @@ func newDisableCmd(app *application.App) *cobra.Command {
 		Aliases:     []string{"off"},
 		PostRun:     command.HookGitStatus(app),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("command", cmd.CommandPath())
+			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 			if !app.GitEnabled() {
 				log.Error("git: already disable")
 				return app.Failure()
@@ -206,7 +208,7 @@ func newEnableCmd(app *application.App) *cobra.Command {
 			command.HookGitPrune(app),
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("command", cmd.CommandPath())
+			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 			if app.GitEnabled() {
 				log.Warn("git: already enabled")
 				return app.Failure()
@@ -296,7 +298,7 @@ func newLoggingCmd(app *application.App) *cobra.Command {
 		Short:   "enable logging",
 		Aliases: []string{"on"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("command", cmd.CommandPath())
+			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 			if app.Git.Log {
 				log.Warn("git: output logging already enable")
 				return app.Failure()
@@ -313,7 +315,7 @@ func newLoggingCmd(app *application.App) *cobra.Command {
 		Short:   "disable logging",
 		Aliases: []string{"off"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("command", cmd.CommandPath())
+			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 			if !app.Git.Log {
 				log.Warn("git: output logging already disable")
 				return app.Failure()
@@ -401,7 +403,7 @@ func newReadmeEnable(app *application.App) *cobra.Command {
 		Aliases:     []string{"on"},
 		Annotations: command.SkipGitReadmeCheck,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("command", cmd.CommandPath())
+			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 			if app.Git.Readme.Enabled {
 				log.Warn("git: readme already enable")
 				return app.Failure()
@@ -420,7 +422,7 @@ func newReadmeDisable(app *application.App) *cobra.Command {
 		Short:   "disable repository README.md",
 		Aliases: []string{"off"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("command", cmd.CommandPath())
+			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 			if !app.Git.Readme.Enabled {
 				log.Warn("git: readme already disable")
 				return app.Failure()

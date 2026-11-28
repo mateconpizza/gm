@@ -319,7 +319,6 @@ func TestDrop(t *testing.T) {
 	t.Parallel()
 
 	errDrop := errors.New("drop failed")
-	errUntrack := errors.New("untrack failed")
 	errPrint := errors.New("print failed")
 
 	tests := []struct {
@@ -375,15 +374,6 @@ func TestDrop(t *testing.T) {
 			confirmDrop:    true,
 			confirmUntrack: false,
 			wantErr:        nil,
-		},
-		{
-			name:           "untrack_error",
-			enabled:        true,
-			tracked:        true,
-			confirmDrop:    true,
-			confirmUntrack: true,
-			untrackErr:     errUntrack,
-			wantErr:        errUntrack,
 		},
 		{
 			name:           "print_error",

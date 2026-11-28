@@ -123,7 +123,7 @@ func encryptionHeader(c *ui.Console) {
 		case string(enc.GPG):
 			c = p.BrightBlue
 		case string(enc.AESGCM):
-			c = p.Orange
+			c = p.Yellow
 		}
 		f.Midln(txt.PaddedLineWithWidth(c.Wrap(strings.ToUpper(s.Type), p.Bold), s.Desc, 5))
 	}

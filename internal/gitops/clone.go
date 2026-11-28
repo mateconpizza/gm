@@ -33,7 +33,7 @@ func Clone(ctx context.Context, d *deps.Deps) error {
 	// keep temp path lifecycle here so the defer cleanly wipes it out at the
 	// very end
 	tmpPath := filepath.Join(os.TempDir(), app.Name+"-clone")
-	log := app.Logger().With("fn", "clone", "tmp_path", tmpPath)
+	log := app.Logger().With("op", "clone", "tmp_path", tmpPath)
 
 	if files.Exists(tmpPath) {
 		log.Debug("removing existing clone temp directory")
@@ -249,13 +249,18 @@ func createRepo(ctx context.Context, d *deps.Deps, repoPath string, bs []*bookma
 		return err
 	}
 
+	c := d.Console()
 	defer func() {
-		c := d.Console()
 		c.Frame().Reset().
 			Success("Initialized database: " + c.Palette().Italic.Sprint(r.Name()) + "\n").Flush()
 	}()
 
-	return dbops.MigrationsStatus(ctx, d)
+	app, err := d.Application(ctx)
+	if err != nil {
+		return err
+	}
+
+	return dbops.MigrationsStatus(ctx, r, app, c)
 }
 
 func renameRepo(path string) string {

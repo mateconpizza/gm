@@ -581,25 +581,14 @@ func Backups(ctx context.Context, d *deps.Deps) ([]string, error) {
 }
 
 // MigrationsStatus prints the current database schema and SQLite versions.
-func MigrationsStatus(ctx context.Context, d *deps.Deps) error {
-	r, err := d.Repository()
-	if err != nil {
-		return err
-	}
-
-	c := d.Console()
+func MigrationsStatus(ctx context.Context, r *db.SQLite, app *application.App, c *ui.Console) error {
 	p, f := c.Palette(), c.Frame()
 	header := func() string {
 		return p.BrightYellow.Wrap(c.Glyphs().Square+" ", p.Bold)
 	}
 	f.CustomFunc(header, p.Bold.Sprint("Configuring database")).Ln()
 
-	app, err := d.Application(ctx)
-	if err != nil {
-		return err
-	}
-
-	if err = r.UpdateAppVersion(ctx, app.Version()); err != nil {
+	if err := r.UpdateAppVersion(ctx, app.Version()); err != nil {
 		return fmt.Errorf("app version update failed: %w", err)
 	}
 

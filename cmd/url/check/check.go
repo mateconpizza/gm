@@ -2,6 +2,7 @@
 package check
 
 import (
+	"log/slog"
 	"strings"
 
 	menu "github.com/mateconpizza/go-fzf"
@@ -27,7 +28,7 @@ func NewCheckCmd(app *application.App) *cobra.Command {
 			return command.Execute(
 				cmd.Context(),
 				args,
-				setupMenu(app, " bookmark status "),
+				setupMenu(app, " bookmark status ", app.Logger().With("op", "bookmark-status")),
 				handler.HTTPStatusCheck,
 				handler.WithStatusCode(app.Flags.Field),
 			)
@@ -55,7 +56,7 @@ func newUpdateCmd(app *application.App) *cobra.Command {
 		Use:   "update [id|query]",
 		Short: "update metadata: title, desc, tags",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m := setupMenu(app, " update metadata ")
+			m := setupMenu(app, " update metadata ", app.Logger().With("op", "bookmark-metadata"))
 			return command.Execute(cmd.Context(), args, m, handler.UpdateMetadata)
 		},
 	}
@@ -97,13 +98,14 @@ func NewStatusCmd(app *application.App) *cobra.Command {
 	return c
 }
 
-func setupMenu(app *application.App, label string) *menu.Menu[*bookmark.Bookmark] {
+func setupMenu(app *application.App, label string, l *slog.Logger) *menu.Menu[*bookmark.Bookmark] {
 	fm := app.Formatter()
 	p := fm.Menu.Placeholder()
 
 	return picker.NewWithFormatter(
 		app,
 		fm,
+		menu.WithLogger(l),
 		menu.WithMultiSelection(),
 		menu.WithHeader("select record/s"),
 		menu.WithHeaderLabel(label),

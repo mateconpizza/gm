@@ -4,21 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
 type (
-	MgrOptFunc func(*MgrOptions)
+	MgrOption func(*MgrOptions)
 
 	MgrOptions struct {
 		g       *Git
 		fileMgr *fileManager
+		logger  *slog.Logger
+		enabled bool
 	}
 )
 
-func WithGit(g *Git) MgrOptFunc { return func(mo *MgrOptions) { mo.g = g } }
+func WithGit(g *Git) MgrOption               { return func(mo *MgrOptions) { mo.g = g } }
+func WithMgrEnabled(b bool) MgrOption        { return func(mo *MgrOptions) { mo.enabled = b } }
+func WithMgrLogger(l *slog.Logger) MgrOption { return func(mo *MgrOptions) { mo.logger = l } }
 
 type Mgr struct {
 	*MgrOptions
@@ -27,15 +32,17 @@ type Mgr struct {
 	tracker *Tracker
 }
 
-func NewManager(rootDir string, opts ...MgrOptFunc) (*Mgr, error) {
+func NewManager(rootDir string, opts ...MgrOption) (*Mgr, error) {
 	o := &MgrOptions{
 		fileMgr: newFileManager(),
+		logger:  slog.New(slog.DiscardHandler),
+		enabled: true,
 	}
 	for _, opt := range opts {
 		opt(o)
 	}
 
-	t := newTracker(rootDir)
+	t := newTracker(rootDir, o.logger)
 	if err := t.load(); err != nil {
 		return nil, err
 	}
@@ -48,6 +55,8 @@ func NewManager(rootDir string, opts ...MgrOptFunc) (*Mgr, error) {
 		o.g = g
 	}
 
+	o.logger = o.logger.With("cmp", "git-manager")
+
 	return &Mgr{
 		root:       rootDir,
 		tracker:    t,
@@ -56,7 +65,9 @@ func NewManager(rootDir string, opts ...MgrOptFunc) (*Mgr, error) {
 }
 
 func (gm *Mgr) Root() string                                  { return gm.root }
-func (gm *Mgr) IsEnabled() bool                               { return fileExists(gm.root) }
+func (gm *Mgr) IsEnabled() bool                               { return gm.enabled }
+func (gm *Mgr) IsInitialized() bool                           { return fileExists(gm.root) }
+func (gm *Mgr) IsAvailable() bool                             { return gm.IsEnabled() && gm.IsInitialized() }
 func (gm *Mgr) Git() *Git                                     { return gm.g }
 func (gm *Mgr) IsTracked(name string) bool                    { return gm.tracker.contains(name) }
 func (gm *Mgr) Repos() []string                               { return gm.tracker.list() }
@@ -89,41 +100,56 @@ func (gm *Mgr) Apply(ctx context.Context, msg CommitMessage, fn func(context.Con
 	if err := fn(ctx); err != nil {
 		return err
 	}
-
 	return gm.Commit(ctx, msg)
 }
 
 func (gm *Mgr) Drop(ctx context.Context, gr *Repo) error {
+	log := gm.log().With("stage", "drop", "repo", gr.Name())
+
 	keep := map[string]struct{}{
 		SummaryFileName: {},
 	}
 	if err := gm.fileMgr.removeExcept(gr.fullpath, keep); err != nil {
+		log.Error("removing repository files", "error", err)
 		return err
 	}
-	return gm.Commit(ctx, gr.CommitMsg(Del, "repo"))
+	return gm.Commit(ctx, gr.CommitMsg(Drop, "repo"))
 }
 
 func (gm *Mgr) Untrack(ctx context.Context, gr *Repo) error {
+	log := gm.log().With("stage", "untrack", "repo", gr.Name())
+
 	if !gm.IsTracked(gr.Name()) {
+		log.Debug("repository not tracked")
 		return fmt.Errorf("%w: %q", ErrGitNotTracked, gr.Name())
 	}
+
 	if err := gm.tracker.untrack(gr.Name()); err != nil {
+		log.Error("untracking repository", "error", err)
 		return err
 	}
+
 	if err := gm.WriteRepos(); err != nil {
+		log.Error("writing tracked repositories", "error", err)
 		return err
 	}
+
 	if err := gm.fileMgr.remove(gr.Fullpath()); err != nil {
+		log.Error("removing repository directory", "error", err)
 		return err
 	}
-	return gm.Commit(ctx, gr.CommitMsg(Del, "tracking"))
+
+	return gm.Commit(ctx, gr.CommitMsg(Delete, "tracking"))
 }
 
 // Push pushes any unpushed commits to the configured upstream remote.
 func (gm *Mgr) Push(ctx context.Context) error {
+	log := gm.log().With("stage", "push")
+
 	g := gm.Git()
 	remote, err := g.Remote(ctx)
 	if err != nil || remote == "" {
+		log.Debug("remote", "error", err)
 		return ErrGitNoUpstream
 	}
 
@@ -133,19 +159,29 @@ func (gm *Mgr) Push(ctx context.Context) error {
 		}
 	}
 
-	// check if there are unpushed commits
 	should, err := g.HasUnpushedCommits(ctx)
 	if err != nil {
+		log.Error("unpushed commits", "error", err)
 		return err
 	}
 	if !should {
+		log.Debug("repository is up to date")
 		return ErrGitUpToDate
 	}
 
-	return g.Push(ctx)
+	log.Debug("pushing commits", "remote", remote)
+
+	if err := g.Push(ctx); err != nil {
+		return err
+	}
+
+	log.Info("commits pushed", "remote", remote)
+	return nil
 }
 
 func (gm *Mgr) Rename(ctx context.Context, oldName, newName string) error {
+	l := gm.log().With("stage", "rename")
+
 	strip := func(s string) string { return strings.TrimSuffix(s, filepath.Ext(s)) }
 
 	oldBase := strip(oldName)
@@ -162,6 +198,8 @@ func (gm *Mgr) Rename(ctx context.Context, oldName, newName string) error {
 	src := filepath.Join(gm.root, oldBase)
 	dest := filepath.Join(gm.root, newBase)
 
+	l.Debug("renaming git repo", "old", oldBase, "new", newBase)
+
 	if err := gm.fileMgr.rename(src, dest); err != nil {
 		return fmt.Errorf(
 			"failed to move git repo from %q to %q: %w",
@@ -171,9 +209,11 @@ func (gm *Mgr) Rename(ctx context.Context, oldName, newName string) error {
 
 	// untrack oldRepo and track newRepo
 	if err := gm.tracker.untrack(oldBase); err != nil {
+		l.Error("failed to untrack repo", "repo", oldBase, "err", err)
 		return err
 	}
 	if err := gm.tracker.track(newBase); err != nil {
+		l.Error("failed to track repo", "repo", newBase, "err", err)
 		return err
 	}
 	if err := gm.WriteRepos(); err != nil {
@@ -190,5 +230,17 @@ func (gm *Mgr) Rename(ctx context.Context, oldName, newName string) error {
 		return err
 	}
 
-	return gm.Commit(ctx, gr.CommitMsg(Rename, oldBase))
+	if err := gm.Commit(ctx, gr.CommitMsg(Rename, oldBase)); err != nil {
+		l.Error("failed to commit repo rename", "repo", newBase, "err", err)
+		return err
+	}
+	l.Info("renamed git repo", "old", oldBase, "new", newBase)
+	return nil
+}
+
+func (gm *Mgr) log() *slog.Logger {
+	if gm.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return gm.logger
 }

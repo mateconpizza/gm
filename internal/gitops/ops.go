@@ -41,7 +41,7 @@ func NewRepoOps(sess *session.Session, opts ...RepoOpsOptFunc) *RepoOps {
 	ro := &RepoOps{
 		session: sess,
 		spinner: rotato.New(),
-		logger:  slog.Default(),
+		logger:  slog.New(slog.DiscardHandler),
 	}
 	for _, opt := range opts {
 		opt(ro)
@@ -72,7 +72,7 @@ func (ro *RepoOps) Writer() git.RepoOptFunc  { return git.WithRepoWriter(ro.writ
 func (ro *RepoOps) Remover() git.RepoOptFunc { return git.WithRepoRemover(ro.removeFiles) }
 
 func (ro *RepoOps) readFiles(ctx context.Context, path string, total int) ([]*bookmark.Bookmark, error) {
-	log := ro.logger.With("stage", "read-files", "repo", filepath.Base(path))
+	log := ro.log().With("stage", "read-files", "repo", filepath.Base(path))
 
 	root := filepath.Dir(path)
 	rc, err := resolveConfig(root)
@@ -111,7 +111,7 @@ func (ro *RepoOps) readFiles(ctx context.Context, path string, total int) ([]*bo
 }
 
 func (ro *RepoOps) writeFiles(ctx context.Context, path string, bs []*bookmark.Bookmark) error {
-	log := ro.logger.With("stage", "write-files", "repo", filepath.Base(path))
+	log := ro.log().With("stage", "write-files", "repo", filepath.Base(path))
 
 	root := filepath.Dir(path)
 	rc, err := resolveConfig(root)
@@ -138,7 +138,7 @@ func (ro *RepoOps) writeFiles(ctx context.Context, path string, bs []*bookmark.B
 		spinner:    ro.spinner,
 		cipher:     cipher,
 		serializer: serializer,
-		logger:     ro.logger,
+		logger:     ro.log(),
 	})
 	if err != nil {
 		return err
@@ -154,7 +154,7 @@ func (ro *RepoOps) removeFiles(ctx context.Context, repoPath string, bs []*bookm
 		return err
 	}
 
-	log := ro.logger.With("stage", "remove-files", "repo", filepath.Base(repoPath))
+	log := ro.log().With("stage", "remove-files", "repo", filepath.Base(repoPath))
 
 	root := filepath.Dir(repoPath)
 	rc, err := resolveConfig(root)
@@ -204,6 +204,13 @@ func (ro *RepoOps) removeFiles(ctx context.Context, repoPath string, bs []*bookm
 	log.Debug("files removed", "count", len(bs))
 
 	return nil
+}
+
+func (ro *RepoOps) log() *slog.Logger {
+	if ro.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return ro.logger
 }
 
 func newSpinner(color bool) *rotato.Rotato {
