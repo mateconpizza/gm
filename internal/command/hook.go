@@ -19,6 +19,7 @@ import (
 	"github.com/mateconpizza/gm/internal/gitops"
 	"github.com/mateconpizza/gm/internal/locker"
 	"github.com/mateconpizza/gm/internal/sys/terminal"
+	"github.com/mateconpizza/gm/internal/ui"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/internal/ui/frame"
 	"github.com/mateconpizza/gm/internal/ui/txt"
@@ -302,31 +303,72 @@ func HookGitPrune(app *application.App) HookE {
 			return err
 		}
 
-		if !gm.IsTracked(app.DBBaseName()) {
-			log.Debug("repo not tracked", "name", app.DBBaseName())
-			return nil
-		}
-
-		r, err := db.New(ctx, app.Path.DB())
-		if err != nil {
-			return fmt.Errorf("hook git: %w", err)
-		}
-		defer r.Close()
-
-		bs, err := r.All(ctx)
-		if err != nil {
-			return err
-		}
-
 		sess := app.Session().
 			WithConfirmation(true).
-			WithValidation(true).
-			WithLogger(log)
+			WithValidation(true)
 
-		gr := gitops.NewRepo(gm, r.BaseName(), sess, app.Flags.Color)
-		gitops.RegisterHooks(r, app, gm, gr)
+		for _, repoName := range gm.Repos() {
+			repoLog := log.With("repo", repoName)
+			sess.WithLogger(repoLog)
 
-		return gitops.PruneRepo(ctx, gm, gr, bs, log)
+			root := gm.Root()
+			repoPath := filepath.Join(root, repoName)
+			gr := gitops.NewRepo(gm, repoName, sess, app.Flags.Color)
+
+			dbPath := filepath.Join(app.Path.Home(), repoName+".db")
+
+			if !files.Exists(dbPath) && files.Exists(repoPath) {
+				repoLog.Warn("database missing; removing repository from tracking", "path", dbPath)
+
+				if err := gm.Untrack(ctx, gr); err != nil {
+					return err
+				}
+				continue
+			}
+
+			// database missing, git repo missing, but is tracked, remove from
+			// tracked file.
+			if !files.Exists(dbPath) && !files.Exists(repoPath) {
+				repoLog.Warn("database missing, repo missing, removing from tracked file")
+				_ = gm.Untrack(ctx, gr)
+				continue
+			}
+
+			r, err := db.New(ctx, dbPath)
+			if err != nil {
+				repoLog.Error("database missing", "path", dbPath)
+				return fmt.Errorf("hook git: %w", err)
+			}
+
+			gitops.RegisterHooks(r, app, gm, gr)
+
+			if !files.Exists(repoPath) {
+				repoLog.Warn("repository missing; recreating it",
+					"path", repoPath,
+				)
+
+				if err := gitops.NewTrack(ctx, r, app, ui.NewDefaultConsole(app, app.Exit), gm, true); err != nil {
+					return err
+				}
+				continue
+			}
+
+			bs, err := r.All(ctx)
+			if err != nil {
+				return err
+			}
+
+			if err := gitops.PruneRepo(ctx, gm, gr, bs, log); err != nil {
+				if !errors.Is(err, git.ErrGitUpToDate) {
+					return err
+				}
+				continue
+			}
+
+			r.Close()
+		}
+
+		return nil
 	}
 }
 
