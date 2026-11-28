@@ -19,7 +19,8 @@ var (
 type Format string
 
 const (
-	DefFormatter Format = "oneline"
+	DefaultMenu Format = "oneline"
+	Default     Format = "default"
 
 	Brief     Format = "brief"
 	Card      Format = "card"
@@ -30,7 +31,7 @@ const (
 	Mini      Format = "mini"
 	Minimal   Format = "minimal"
 	Multiline Format = "multiline"
-	Oneline   Format = DefFormatter
+	Oneline   Format = DefaultMenu
 	bar       Format = "bar"
 	Frame     Format = "frame"
 
@@ -38,6 +39,7 @@ const (
 	Parameters     Format = "parameters"
 	HTTPStatusCode Format = "statusCode"
 	Notes          Format = "notes"
+	OnelineImport  Format = "onelineImport"
 )
 
 func (f Format) String() string { return string(f) }
@@ -138,6 +140,15 @@ var Formatters = map[Format]Formatter{
 		Hidden: true,
 	},
 
+	Default: {
+		Name:   Default,
+		Render: FrameFunc,
+		Menu: MenuConfig{
+			placeholder: "{2}",
+			Opts:        []menu.Option{menu.WithNth("3.."), menu.WithMultilineView()},
+		},
+	},
+
 	Parameters: {
 		Name:   Parameters,
 		Render: ParametersFunc,
@@ -167,6 +178,7 @@ var Formatters = map[Format]Formatter{
 	},
 
 	Minimal: {
+		Name:   Minimal,
 		Render: MinimalFunc,
 		Menu: MenuConfig{
 			placeholder: "{1}",
@@ -175,6 +187,7 @@ var Formatters = map[Format]Formatter{
 	},
 
 	ArchiveURL: {
+		Name:   ArchiveURL,
 		Render: ArchiveURLFunc,
 		Menu: MenuConfig{
 			placeholder: "{1}",
@@ -184,6 +197,7 @@ var Formatters = map[Format]Formatter{
 	},
 
 	HTTPStatusCode: {
+		Name:   HTTPStatusCode,
 		Render: StatusCodeFunc,
 		Menu: MenuConfig{
 			placeholder: "{1}",
@@ -193,11 +207,18 @@ var Formatters = map[Format]Formatter{
 	},
 
 	Notes: {
+		Name:   Notes,
 		Render: NotesFunc,
 		Menu: MenuConfig{
 			placeholder: "{1}",
 			Opts:        []menu.Option{menu.WithMultilineView()},
 		},
+	},
+
+	OnelineImport: {
+		Name:   OnelineImport,
+		Render: OnelineImportFunc,
+		Menu:   MenuConfig{},
 		Hidden: true,
 	},
 }
@@ -215,7 +236,7 @@ var ValidFormats = func() []string {
 
 func New(name Format) (Formatter, error) {
 	if name == "" {
-		return Formatters[DefFormatter], nil
+		return Formatters[DefaultMenu], nil
 	}
 
 	if f, ok := Formatters[name]; ok {
@@ -228,8 +249,11 @@ func RegisterFormatter(name string, f Formatter) {
 	Formatters[Format(name)] = f
 }
 
-// Default returns the default formatter: oneline.
-func Default() Formatter { return Formatters[DefFormatter] }
+// DefaultMenuFmt returns the default menu formatter: oneline.
+func DefaultMenuFmt() Formatter { return Formatters[DefaultMenu] }
+
+// DefaultFmt returns the default formatter: frame.
+func DefaultFmt() Formatter { return Formatters[Default] }
 
 func Lookup(name Format) (Formatter, bool) {
 	f, ok := Formatters[name]

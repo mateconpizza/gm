@@ -58,8 +58,9 @@ const (
 type SGR string
 
 const (
-	Reset  SGR = "\x1b[0m" // Reset all attributes
-	Normal SGR = "\x1b[39m"
+	Reset    SGR = "\x1b[0m" // Reset all attributes
+	ResetAlt SGR = "\x1b[m"
+	Normal   SGR = "\x1b[39m"
 
 	// Standard foreground colors (30-37).
 	Black   SGR = "\x1b[30m"
@@ -168,6 +169,8 @@ func (s SGR) Printf(format string, a ...any) {
 	fmt.Print(s.Wrap(fmt.Sprintf(format, a...)))
 }
 
+func (s SGR) String() string { return string(s) }
+
 // combine merges multiple SGR codes into a single string.
 func combine(codes ...SGR) string {
 	var sb strings.Builder
@@ -180,6 +183,11 @@ func combine(codes ...SGR) string {
 // Remover removes ANSI codes from a given string.
 func Remover(s string) string {
 	return ansiEscapeRe.ReplaceAllString(s, "")
+}
+
+// Extract returns ANSI codes found in a given string.
+func Extract(s string) []string {
+	return ansiEscapeRe.FindAllString(s, -1)
 }
 
 type Codes struct {

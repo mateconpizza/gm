@@ -95,7 +95,7 @@ func ImportFromBackup(ctx context.Context, d *deps.Deps) error {
 
 	c := d.Console()
 
-	fm := formatter.Default()
+	fm := formatter.DefaultMenuFmt()
 	p := fm.Menu.Placeholder()
 	m := picker.New[*bookmark.Bookmark](
 		app,

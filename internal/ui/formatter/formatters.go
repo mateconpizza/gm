@@ -3,8 +3,10 @@ package formatter
 import (
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -159,7 +161,6 @@ func MultilineFunc(c Console, b *bookmark.Bookmark) string {
 	}
 
 	sb.WriteString(p.BrightWhite.Wrap(txt.TagsWith(b.Tags, g.Sep), p.Italic))
-	sb.WriteByte('\n')
 
 	return sb.String()
 }
@@ -187,8 +188,7 @@ func FrameFunc(c Console, b *bookmark.Bookmark) string {
 	// prepare flags (if any) and accumulate width
 	if flags := formatFlags(c.Glyphs(), b); flags != "" {
 		flags = strings.TrimSpace(flags)
-		// " [" + flags + "]"
-		flagRaw := "[" + flags + "]"
+		flagRaw := flags
 		header = append(header, p.Dim.Sprint(flagRaw))
 
 		// add flag width + 1 (for the space strings.join will add)
@@ -200,7 +200,7 @@ func FrameFunc(c Console, b *bookmark.Bookmark) string {
 	urlWidth := w - usedWidth - 1
 
 	header = append(header, txt.URLBreadCrumbsColor(p, b.URL, c.Glyphs().Pointer, urlWidth))
-	f.Midln(strings.Join(header, " "))
+	f.Headerln(strings.Join(header, " "))
 
 	if b.Title != "" {
 		titleSplit := txt.SplitIntoChunks(b.Title, w)
@@ -658,6 +658,77 @@ func NotesFunc(c Console, b *bookmark.Bookmark) string {
 	return f.Text(b.Notes).StringReset()
 }
 
+func OnelineImportFunc(c Console, b *bookmark.Bookmark) string {
+	const (
+		tagsWidth = 24
+		gaps      = 2 // spaces between id|cell and cell|tags
+		minURLLen = 10
+	)
+
+	p := c.Palette()
+	var sb strings.Builder
+	sb.Grow(c.MaxWidth() + 40)
+
+	// id (right-aligned, padded before coloring)
+	idWidth := 4 // IDs up to 9999
+	idStr := strconv.Itoa(b.ID)
+	idColor := p.BrightYellow.With(p.Bold)
+	if idStr == "0" {
+		idWidth = 0
+		idColor = p.Dim
+		idStr = ""
+	}
+
+	if idStr != "" {
+		id := strings.Repeat(" ", max(idWidth-txt.StringWidth(idStr), 0)) +
+			idColor.Sprint(idStr)
+		sb.WriteString(id)
+		sb.WriteByte(' ')
+	}
+
+	// cell: [ (profile) ] url [ flags ]
+	cellWidth := max(c.MaxWidth()-idWidth-tagsWidth-gaps, minURLLen)
+
+	// optional profile prefix (includes trailing space)
+	var prefix string
+	if b.Meta.Origin != "" {
+		profileColorCode := p.Extract(b.Meta.Origin)
+		pc := p.NewColor(profileColorCode)
+		prefix = pc.Sprintf("(%s)", p.Remover(b.Meta.Origin)) + " "
+	}
+
+	flags := formatColorFlags(p, c.Glyphs(), b)
+	if mf := formatMetaFlags(p, b); mf != "" {
+		if flags != "" {
+			flags += " "
+		}
+		flags += mf
+	}
+
+	urlWidth := cellWidth - txt.VisibleWidth(prefix)
+	if fw := txt.VisibleWidth(flags); fw > 0 {
+		urlWidth -= fw + 1 // 1 = space before flags
+	}
+	urlWidth = max(urlWidth, minURLLen)
+
+	u := p.Dim.Sprint(txt.Shorten(b.URL, urlWidth))
+
+	cell := prefix + u
+	if txt.VisibleWidth(flags) > 0 {
+		cell += " " + flags
+	}
+
+	// tags (last column: truncated, not padded)
+	tags := txt.Shorten(txt.TagsWith(b.Tags, c.Glyphs().Sep), tagsWidth)
+	tags = p.Blue.Wrap(tags, p.Italic)
+
+	sb.WriteString(txt.PadRight(cell, cellWidth))
+	sb.WriteByte(' ')
+	sb.WriteString(tags)
+
+	return sb.String()
+}
+
 type fieldSpec struct {
 	name  string
 	limit int // 0: no limit
@@ -774,19 +845,24 @@ func formatFlags(g *Glyphs, b *bookmark.Bookmark) string {
 func formatColorFlags(p *ansi.Palette, g *Glyphs, b *bookmark.Bookmark) string {
 	var flags strings.Builder
 	if b.Favorite {
-		flags.WriteString(p.BrightYellow.Code() + g.Favorite)
+		flags.WriteString(p.BrightYellow.Code())
+		flags.WriteString(g.Favorite)
 	}
 	if b.Notes != "" {
-		flags.WriteString(p.BrightCyan.Code() + g.Notes)
+		flags.WriteString(p.BrightCyan.Code())
+		flags.WriteString(g.Notes)
 	}
 	if b.ArchiveURL != "" {
-		flags.WriteString(p.BrightMagenta.Code() + g.Archive)
+		flags.WriteString(p.BrightMagenta.Code())
+		flags.WriteString(g.Archive)
 	}
 	if b.HTTPStatusCode == http.StatusNotFound {
-		flags.WriteString(p.BrightRed.Code() + g.Broken)
+		flags.WriteString(p.BrightRed.Code())
+		flags.WriteString(g.Broken)
 	}
 	if !b.IsActive {
-		flags.WriteString(p.Orange.Code() + g.Inactive)
+		flags.WriteString(p.Cyan.Code())
+		flags.WriteString(g.Inactive)
 	}
 
 	return p.Dim.Sprint(flags.String())
@@ -883,4 +959,64 @@ func parametersHighlight(raw string, hlFn, mutedFn func(a ...any) string) string
 	sb.WriteString(strings.Join(highlighted, "&"))
 
 	return sb.String()
+}
+
+// formatMetaFlags renders transient, import-time info (never persisted).
+func formatMetaFlags(p *ansi.Palette, b *bookmark.Bookmark) string {
+	var parts []string
+
+	switch {
+	case b.Meta.IsDup:
+		parts = append(parts, p.Yellow.Wrap("dup", p.Bold))
+	case b.Meta.IsNew:
+		parts = append(parts, p.Green.Wrap("new", p.Bold))
+	}
+
+	if b.Meta.Source != "" {
+		codes := p.Extract(b.Meta.Source)
+		b.Meta.Source = p.Remover(b.Meta.Source)
+		c := p.NewColor(codes)
+		parts = append(parts, c.Sprintf("<%s>", b.Meta.Source))
+	}
+
+	return strings.Join(parts, " ")
+}
+
+func Demo(w io.Writer, c Console, b *bookmark.Bookmark, width int) {
+	p := c.Palette()
+
+	keys := slices.Sorted(maps.Keys(Formatters))
+
+	for _, k := range keys {
+		f := Formatters[k]
+
+		if f.Hidden && f.Name != DefaultMenu && f.Name != Frame {
+			continue
+		}
+
+		name := string(f.Name)
+		if name == "" {
+			name = "default"
+		}
+
+		// Render a clean section header with a badge-like feel
+		line := strings.Repeat("─", max(0, width-len(name)))
+		fmt.Fprintf(w, "%s %s %s\n",
+			p.Dim.With().Sprint("["+name+"]"),
+			p.Dim.Sprint(line),
+			"",
+		)
+
+		// Render the bookmark preview
+		fmt.Fprintln(w, f.Render(c, b))
+		fmt.Fprintln(w)
+	}
+
+	g := c.Glyphs()
+	fmt.Fprint(w, p.BrightYellow.Sprint(g.Favorite, " Favorite  "))
+	fmt.Fprint(w, p.BrightCyan.Sprint(g.Notes, " Notes  "))
+	fmt.Fprint(w, p.BrightMagenta.Sprint(g.Archive, " ArchiveURL  "))
+	fmt.Fprint(w, p.BrightRed.Sprint(g.Broken, " Broken  "))
+	fmt.Fprint(w, p.Cyan.Sprint(g.Inactive, " Inactive"))
+	fmt.Fprintln(w)
 }

@@ -98,7 +98,7 @@ func Select[T comparable](ctx context.Context, items []T, opts ...menu.Option) (
 func BookmarkWithMenu(ctx context.Context, c *ui.Console, m *menu.Menu[*bookmark.Bookmark], bs []*bookmark.Bookmark) ([]*bookmark.Bookmark, error) {
 	if m.Formatter == nil {
 		m.SetFormatter(func(b *bookmark.Bookmark) string {
-			return formatter.Default().Render(c, b)
+			return formatter.DefaultMenuFmt().Render(c, b)
 		})
 	}
 	return selectionWithMenu(ctx, m, bs)

@@ -149,9 +149,28 @@ func NewPalette(enabled bool) *Palette {
 
 func (p *Palette) Enabled() bool { return p.enabled }
 
+func (p *Palette) NewColor(code string) Style {
+	return newStyle(SGR(code), p.enabled)
+}
+
 // Remover removes ANSI codes from a given string.
 func (p *Palette) Remover(s string) string {
 	return Remover(s)
+}
+
+// Extract returns ANSI codes found in a given string.
+func (p *Palette) Extract(s string) string {
+	codes := ansiEscapeRe.FindAllString(s, -1)
+
+	result := make([]string, 0, len(codes))
+	for _, code := range codes {
+		if code == Reset.String() || code == ResetAlt.String() {
+			continue
+		}
+		result = append(result, code)
+	}
+
+	return strings.Join(result, "")
 }
 
 // StyleAll applies styles to all elements in the slice.
