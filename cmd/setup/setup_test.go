@@ -20,7 +20,11 @@ func TestSuccessfulInitializationWithMainDatabase(t *testing.T) {
 	var buf bytes.Buffer
 	d.WithWriter(&buf)
 
-	err := initializeAction(t.Context(), d)
+	app, err := d.Application(t.Context())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	err = initializeAction(t.Context(), app, d.Console())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -29,11 +33,6 @@ func TestSuccessfulInitializationWithMainDatabase(t *testing.T) {
 	want := "Setup complete"
 	if !strings.Contains(output, want) {
 		t.Errorf("expected output to contain '%s', got %q", want, output)
-	}
-
-	app, err := d.Application(t.Context())
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
 	}
 
 	u := app.Info.URL
@@ -77,7 +76,7 @@ func TestSuccessfulInitializationWithNonMainDatabase(t *testing.T) {
 	var buf bytes.Buffer
 	d.WithWriter(&buf)
 
-	err = initializeAction(t.Context(), d)
+	err = initializeAction(t.Context(), app, d.Console())
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
 	}
@@ -96,15 +95,19 @@ func TestSuccessfulInitializationWithNonMainDatabase(t *testing.T) {
 func TestFailsWhenDatabaseAlreadyInitializedWithoutForceFlag(t *testing.T) {
 	t.Skip("Update database initialization")
 	d := testutil.NewDeps(t)
+	app, err := d.Application(t.Context())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 
 	// Initialize database first time
-	err := initializeAction(t.Context(), d)
+	err = initializeAction(t.Context(), app, d.Console())
 	if err != nil {
 		t.Fatalf("first initialization failed: %v", err)
 	}
 
 	// Try to initialize again
-	err = initializeAction(t.Context(), d)
+	err = initializeAction(t.Context(), app, d.Console())
 	if err == nil {
 		t.Fatal("expected error when reinitializing without force flag")
 	}
@@ -116,21 +119,20 @@ func TestFailsWhenDatabaseAlreadyInitializedWithoutForceFlag(t *testing.T) {
 func TestSucceedsWhenDatabaseAlreadyInitializedWithForceFlag(t *testing.T) {
 	t.Skip("Update database initialization")
 	d := testutil.NewDeps(t)
-
-	// Initialize database first time
-	err := initializeAction(t.Context(), d)
-	if err != nil {
-		t.Fatalf("first initialization failed: %v", err)
-	}
-
 	app, err := d.Application(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
+	// Initialize database first time
+	err = initializeAction(t.Context(), app, d.Console())
+	if err != nil {
+		t.Fatalf("first initialization failed: %v", err)
+	}
+
 	// Set force flag and try again
 	app.Flags.Force = true
-	err = initializeAction(t.Context(), d)
+	err = initializeAction(t.Context(), app, d.Console())
 	if err != nil {
 		t.Errorf("expected no error with force flag, got %v", err)
 	}
@@ -145,7 +147,7 @@ func TestFailsWhenInitReturnsErr(t *testing.T) {
 	// Set invalid DB path
 	app.Path.Database = "/invalid/path/\x00/db"
 
-	err = initializeAction(t.Context(), d)
+	err = initializeAction(t.Context(), app, d.Console())
 
 	if err == nil {
 		t.Fatal("expected error with invalid DB path")
@@ -161,7 +163,7 @@ func TestFailsWhenBookmarkInsertionFails(t *testing.T) {
 	// Set invalid bookmark data that would cause insertion to fail
 	app.Info.URL = "" // Invalid bookmark
 
-	err = initializeAction(t.Context(), d)
+	err = initializeAction(t.Context(), app, d.Console())
 	if err == nil {
 		t.Fatal("expected error with invalid bookmark data")
 	}
@@ -172,14 +174,14 @@ func TestParseAndStoreBookmarkTags(t *testing.T) {
 	var buf bytes.Buffer
 	d.WithWriter(&buf)
 
-	err := initializeAction(t.Context(), d)
-	if err != nil {
-		t.Fatalf("initialization failed: %v", err)
-	}
-
 	app, err := d.Application(t.Context())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+
+	err = initializeAction(t.Context(), app, d.Console())
+	if err != nil {
+		t.Fatalf("initialization failed: %v", err)
 	}
 
 	store, err := db.New(t.Context(), app.Path.DB())

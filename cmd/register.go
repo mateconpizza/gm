@@ -19,7 +19,6 @@ import (
 	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/command"
 	"github.com/mateconpizza/gm/internal/sys/cleanup"
-	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 	"github.com/mateconpizza/gm/pkg/db"
@@ -48,26 +47,6 @@ func Setup(root *cobra.Command, app *application.App) {
 		command.DisableFlagSorting(c)
 		root.AddCommand(c)
 	}
-}
-
-func initAppConfig(app *application.App) {
-	app.Flags.Color = application.ColorEnabled(
-		app.Flags.ColorStr,
-		terminal.StdinPiped,
-		terminal.StdoutPiped,
-		terminal.StderrPiped,
-		terminal.NoColorEnv,
-	)
-
-	app.SetLogger(
-		application.SetupLogger(
-			app.Flags.Verbose,
-			app.Flags.Color,
-		),
-	)
-
-	// git
-	app.Git.Load()
 }
 
 func registerCleanups(_ *application.App) {

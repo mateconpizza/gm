@@ -10,21 +10,17 @@ import (
 
 	menu "github.com/mateconpizza/go-fzf"
 
-	"github.com/mateconpizza/gm/internal/deps"
+	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/sys/terminal"
+	"github.com/mateconpizza/gm/internal/ui"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 	"github.com/mateconpizza/gm/pkg/db"
 )
 
 // confirmRemove prompts the user to confirm the action.
-func confirmRemove(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) ([]*bookmark.Bookmark, error) {
-	app, err := d.Application(ctx)
-	if err != nil {
-		return nil, err
-	}
-
+func confirmRemove(ctx context.Context, app *application.App, c *ui.Console, bs []*bookmark.Bookmark) ([]*bookmark.Bookmark, error) {
 	for !app.Flags.Yes {
 		n := len(bs)
 		if n == 0 {
@@ -32,7 +28,7 @@ func confirmRemove(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) (
 		}
 
 		for i := range n {
-			fmt.Fprintln(d.Writer(), formatter.FrameFunc(d.Console(), bs[i]))
+			fmt.Fprintln(c.Writer(), formatter.FrameFunc(c, bs[i]))
 		}
 
 		opts := []string{"yes", "no"}
@@ -40,7 +36,7 @@ func confirmRemove(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) (
 			opts = append(opts, "select")
 		}
 
-		c, p := d.Console(), d.Console().Palette()
+		p := c.Palette()
 		c.Term().ClearLine(1)     // clean empty line from FrameFunc
 		c.Frame().Rowln().Flush() // connect FrameFunc with prompt
 		name := p.Bold.With(p.Italic).Sprint(app.DBBaseName())
@@ -62,7 +58,7 @@ func confirmRemove(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) (
 			fm.Menu.Opts = append(fm.Menu.Opts, menu.WithMultiSelection())
 			m := picker.New[*bookmark.Bookmark](app, fm.Menu.Opts...)
 			m.SetFormatter(func(b *bookmark.Bookmark) string {
-				return fm.Render(d.Console(), b)
+				return fm.Render(c, b)
 			})
 
 			bs, err = m.Select(ctx, bs)
@@ -70,7 +66,7 @@ func confirmRemove(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) (
 				return nil, err
 			}
 
-			fmt.Fprintln(d.Writer())
+			fmt.Fprintln(c.Writer())
 		}
 	}
 

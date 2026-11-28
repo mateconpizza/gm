@@ -27,7 +27,7 @@ const (
 )
 
 func (r *SQLite) ReorderIDs(ctx context.Context) error {
-	log := r.logger.With("fn", "db-reorder-ids", "db", r.Name())
+	log := r.logger.With("stage", "db-reorder-ids", "db", r.Name())
 	log.Debug("reordering bookmark IDs")
 
 	bs, err := r.All(ctx)
@@ -84,7 +84,7 @@ func (r *SQLite) newBackup(ctx context.Context, destRoot string, now time.Time) 
 	destDSN := fmt.Sprintf("%s_%s", now.Format(defaultDateFormat), r.Name())
 	destPath := filepath.Join(destRoot, destDSN)
 
-	log := r.logger.With("fn", "db-new-backup", "db", r.Name(), "dest", destPath)
+	log := r.logger.With("stage", "db-new-backup", "db", r.Name(), "dest", destPath)
 	log.Debug("creating backup", "src", r.Cfg.Fullpath())
 
 	_, err := os.Stat(destPath)
@@ -123,11 +123,11 @@ func (r *SQLite) CheckIntegrity(ctx context.Context) error {
 	}
 
 	if result != "ok" {
-		r.logger.Warn("integrity check failed", "fn", "db-check-integrity", "db", r.Name(), "result", result)
+		r.logger.Warn("integrity check failed", "stage", "db-check-integrity", "db", r.Name(), "result", result)
 		return fmt.Errorf("%w: integrity check: %q", ErrDBCorrupted, result)
 	}
 
-	r.logger.Debug("integrity verified", "fn", "db-check-integrity", "db", r.Name(), "result", result)
+	r.logger.Debug("integrity verified", "stage", "db-check-integrity", "db", r.Name(), "result", result)
 
 	return nil
 }
@@ -168,7 +168,7 @@ func (r *SQLite) SetBackupAt(ctx context.Context, now time.Time) error {
 
 // resetSQLiteSequence resets the SQLite sequence for the given table.
 func (r *SQLite) resetSQLiteSequence(ctx context.Context, tx *sqlx.Tx, tables ...Table) error {
-	log := r.logger.With("fn", "db-reset-sequence", "db", r.Name())
+	log := r.logger.With("stage", "db-reset-sequence", "db", r.Name())
 
 	if len(tables) == 0 {
 		log.Warn("no tables provided to reset sqlite sequence")
@@ -202,7 +202,7 @@ func drop(ctx context.Context, r *SQLite) error {
 }
 
 func vacuum(ctx context.Context, r *SQLite) error {
-	log := r.logger.With("fn", "db-vacuum", "db", r.Name())
+	log := r.logger.With("stage", "db-vacuum", "db", r.Name())
 	log.Debug("vacuuming database")
 
 	_, err := r.DB.ExecContext(ctx, "VACUUM")

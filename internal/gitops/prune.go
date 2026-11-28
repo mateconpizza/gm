@@ -66,7 +66,7 @@ func (r *RepoReconciler) WithLogger(l *slog.Logger) *RepoReconciler {
 }
 
 func (r *RepoReconciler) Reconcile(ctx context.Context) error {
-	log := r.logger.With("fn", "reconcile")
+	log := r.logger.With("stage", "reconcile")
 
 	log.Debug("starting repository reconciliation",
 		"db_bookmarks", len(r.dbBookmarks),
@@ -166,7 +166,7 @@ func (r *RepoReconciler) pruneStale(ctx context.Context) error {
 		return err
 	}
 
-	if err := r.persistChanges(ctx, r.msg(git.Del, "stale")); err != nil {
+	if err := r.persistChanges(ctx, r.msg(git.Delete, "stale")); err != nil {
 		log.Error("failed to commit removed bookmarks", "error", err)
 		return err
 	}
@@ -197,7 +197,7 @@ func (r *RepoReconciler) removeOrphans(ctx context.Context) error {
 		return err
 	}
 
-	if err := r.persistChanges(ctx, r.msg(git.Del, "orphans")); err != nil {
+	if err := r.persistChanges(ctx, r.msg(git.Delete, "orphans")); err != nil {
 		log.Error("failed to commit removed orphaned bookmarks", "error", err)
 		return err
 	}
@@ -210,7 +210,7 @@ func (r *RepoReconciler) removeOrphans(ctx context.Context) error {
 // PruneRepo runs the reconcile-and-persist cycle for a single repo.
 func PruneRepo(ctx context.Context, gm gitManager, gr *git.Repo, bs []*bookmark.Bookmark, log *slog.Logger) error {
 	log = log.With("repo", gr.Name())
-	plog := log.With("fn", "prune-repo")
+	plog := log.With("op", "prune-repo")
 
 	if !gm.IsTracked(gr.Name()) {
 		plog.Debug("skipping untracked repository")

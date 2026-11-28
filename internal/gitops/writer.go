@@ -29,7 +29,7 @@ type writerCfg struct {
 
 func (w *writerCfg) log() *slog.Logger {
 	if w.logger == nil {
-		return slog.Default()
+		return slog.New(slog.DiscardHandler)
 	}
 	return w.logger
 }

@@ -134,7 +134,7 @@ func TestTrack(t *testing.T) {
 			}
 
 			app := testutil.NewApp(t)
-			err := Track(t.Context(), tt.db, app, gm, gr)
+			err := Track(t.Context(), tt.db, app, gm, gr, false)
 
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) {

@@ -38,7 +38,7 @@ func setup(ctx context.Context, args *[]string) (*deps.Deps, func(), error) {
 	log := app.Logger().With("op", "command-setup")
 	log.Debug("setting up dependencies", "db", app.DBBaseName())
 
-	r, err := db.New(ctx, app.Path.DB())
+	r, err := db.New(ctx, app.Path.DB(), db.WithLogger(app.Logger()))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -74,7 +74,7 @@ func Execute(ctx context.Context, args []string, m *menu.Menu[*bookmark.Bookmark
 		}
 
 		f := app.Flags
-		log := app.Logger().With("fn", "execute")
+		log := app.Logger().With("op", "execute")
 		log.Debug("executing",
 			"nargs", len(args),
 			"sort", f.Sort,

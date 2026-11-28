@@ -1,9 +1,13 @@
 package application
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
+
+	menu "github.com/mateconpizza/go-fzf"
 
 	"github.com/mateconpizza/gm/internal/sys/cleanup"
 	"github.com/mateconpizza/gm/internal/sys/terminal"
@@ -28,21 +32,33 @@ const (
 )
 
 // Exit logs the error and exits the program.
-func Exit(err error) {
+func Exit(err error, l *slog.Logger) {
+	log := l.With("op", "exit")
+
+	log.Debug("running cleanup")
 	cleanup.Run()
+
+	code := ExitFailure
 
 	switch {
 	case err == nil:
-		os.Exit(ExitSuccess)
+		code = ExitSuccess
+		log.Debug("exiting successfully", "code", code)
 
 	case errors.Is(err, ErrExitFailure):
-		os.Exit(ExitFailure)
+		log.Error("exiting with failure", "code", code, "error", err)
 
-	case errors.Is(err, ErrActionAborted) || errors.Is(err, terminal.ErrActionAborted):
-		os.Exit(ExitInterrupted)
+	case errors.Is(err, context.Canceled),
+		errors.Is(err, ErrActionAborted),
+		errors.Is(err, terminal.ErrActionAborted),
+		errors.Is(err, menu.ErrActionAborted):
+		code = ExitInterrupted
+		log.Debug("exiting after user interruption", "code", code)
 
 	default:
+		log.Error("application terminated with error", "code", code, "error", err)
 		fmt.Fprintf(os.Stderr, "%s: %s\n", Name, err)
-		os.Exit(ExitFailure)
 	}
+
+	os.Exit(code)
 }

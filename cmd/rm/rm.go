@@ -28,6 +28,7 @@ func NewCmd(app *application.App) *cobra.Command {
 			m := picker.NewWithFormatter(
 				app,
 				fm,
+				menu.WithLogger(app.Logger().With("op", "rm-bookmarks")),
 				menu.WithMultiSelection(),
 				menu.WithHeader("select record/s"),
 				menu.WithHeaderLabel(" deletion "),

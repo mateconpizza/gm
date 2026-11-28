@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"reflect"
 	"strings"
 	"testing"
@@ -132,7 +133,7 @@ func TestMigrate_TablesExist(t *testing.T) {
 	t.Parallel()
 	r := setupTestDB(t)
 
-	ms, err := LoadMigrations()
+	ms, err := LoadMigrations(slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -287,7 +288,7 @@ func TestLoadMigrations(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := loadMigrations(tt.fsys)
+			got, err := loadMigrations(tt.fsys, slog.New(slog.DiscardHandler))
 
 			if tt.wantErr != nil {
 				if err == nil {

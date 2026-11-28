@@ -70,7 +70,7 @@ func (r *SQLite) getOrCreateTag(ctx context.Context, tx *sqlx.Tx, s string) (int
 		if err != nil {
 			return 0, fmt.Errorf("creating tag: error creating tag: %w", err)
 		}
-		r.logger.Debug("tag created", "fn", "db-get-or-create-tag", "tag", s, "tag_id", tagID)
+		r.logger.Debug("tag created", "stage", "db-get-or-create-tag", "tag", s, "tag_id", tagID)
 	}
 
 	return tagID, nil
@@ -78,7 +78,7 @@ func (r *SQLite) getOrCreateTag(ctx context.Context, tx *sqlx.Tx, s string) (int
 
 // associateTags associates tags to the given record.
 func (r *SQLite) associateTags(ctx context.Context, tx *sqlx.Tx, b *bookmark.Bookmark) error {
-	log := r.logger.With("fn", "db-associate-tags", "id", b.ID, "url", b.URL)
+	log := r.logger.With("stage", "db-associate-tags", "id", b.ID, "url", b.URL)
 	log.Debug("associating tags", "tags", b.Tags)
 
 	tags := strings.SplitSeq(b.Tags, ",")
@@ -118,7 +118,7 @@ func (r *SQLite) cleanOrphanTagsTx(ctx context.Context, tx *sqlx.Tx) error {
 	}
 
 	if n, err := res.RowsAffected(); err == nil && n > 0 {
-		r.logger.Debug("orphan tags removed", "fn", "db-clean-orphan-tags", "count", n)
+		r.logger.Debug("orphan tags removed", "stage", "db-clean-orphan-tags", "count", n)
 	}
 
 	return nil

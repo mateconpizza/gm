@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -8,6 +9,7 @@ import (
 
 	files "github.com/mateconpizza/gofiles"
 	gap "github.com/muesli/go-app-paths"
+	yaml "gopkg.in/yaml.v3"
 
 	"github.com/mateconpizza/gm/pkg/bookio"
 )
@@ -70,12 +72,12 @@ func getConfig(p string, app *App) error {
 		return fmt.Errorf("config %w", os.ErrNotExist)
 	}
 
-	if err := readYAML(p, &app); err != nil {
-		return err
-	}
+	if err := readYAML(p, app); err != nil {
+		if typeErr, ok := errors.AsType[*yaml.TypeError](err); ok {
+			return fmt.Errorf("%w: %w", ErrInvalidConfig, typeErr)
+		}
 
-	if app == nil {
-		return fmt.Errorf("config %w", os.ErrNotExist)
+		return err
 	}
 
 	return app.Validate()

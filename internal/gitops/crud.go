@@ -66,7 +66,11 @@ func NewManager(app *application.App, opts ...git.GitOpt) (*git.Mgr, error) {
 		return nil, err
 	}
 
-	gm, err := git.NewManager(root, git.WithGit(g))
+	gm, err := git.NewManager(root,
+		git.WithGit(g),
+		git.WithMgrEnabled(app.Git.Enabled),
+		git.WithMgrLogger(app.Logger()),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +85,8 @@ func NewGitCommandLogger(color bool) git.GitOpt {
 	return git.WithCmdLogger(func(w io.Writer, commands []string) {
 		c := p.BrightYellow.With(p.Italic)
 		headerFrame := frame.New(
-			frame.WithColorBorder(c.Sprint),
-			frame.WithBordersSmallBlock(),
+			frame.WithBorder(frame.BorderBlockSmall2),
+			frame.WithColor(c.Sprint),
 			frame.WithWriter(w),
 		)
 		commands[0] = filepath.Base(commands[0])
@@ -108,7 +112,7 @@ func Remove(ctx context.Context, gm gitManager, gr *git.Repo, bs []*bookmark.Boo
 	if err := gr.RmMany(ctx, bs, files.RemoveEmptyDirs); err != nil {
 		return err
 	}
-	return gm.Commit(ctx, gr.CommitMsg(git.Del, func() string {
+	return gm.Commit(ctx, gr.CommitMsg(git.Delete, func() string {
 		if len(bs) > 1 {
 			return "bookmarks"
 		}
@@ -128,10 +132,6 @@ func Drop(ctx context.Context, gm gitManager, gr *git.Repo, c console, log *slog
 		return nil
 	}
 
-	if !c.Confirm(ctx, "drop git repo?", "n") {
-		log.Debug("drop declined by user")
-		return nil
-	}
 	if err := gm.Drop(ctx, gr); err != nil {
 		if errors.Is(err, git.ErrGitUpToDate) {
 			log.Debug("drop failed", "err", git.ErrGitUpToDate)
@@ -141,16 +141,6 @@ func Drop(ctx context.Context, gm gitManager, gr *git.Repo, c console, log *slog
 		return fmt.Errorf("drop git repo %q: %w", gr.Name(), err)
 	}
 	log.Info("git repo dropped")
-
-	if !c.Confirm(ctx, "untrack database?", "n") {
-		log.Debug("untrack declined by user")
-		return nil
-	}
-	if err := gm.Untrack(ctx, gr); err != nil {
-		log.Error("untrack failed", "err", err)
-		return fmt.Errorf("untrack %q: %w", gr.Name(), err)
-	}
-	log.Info("repo untracked")
 
 	return c.Print(ctx, c.SuccessMesg("database untracked\n"))
 }

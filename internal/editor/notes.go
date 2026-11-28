@@ -39,7 +39,7 @@ func (ns *NotesStrategy) WithRepoName(s string) *NotesStrategy {
 func (ns *NotesStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([]byte, error) {
 	var (
 		bd      = frame.NewBorders("<!-- ", " ", "<!-", "-->")
-		f       = frame.New(frame.WithBorders(bd))
+		f       = frame.New(frame.WithFrameBorder(bd))
 		padding = 10
 		width   = terminal.NewSize().MinWidth()
 	)
@@ -68,7 +68,7 @@ func (ns *NotesStrategy) BuildBuffer(b *bookmark.Bookmark, idx, total int) ([]by
 }
 
 func (ns *NotesStrategy) ParseBuffer(ctx context.Context, l *slog.Logger, buf []byte, old *bookmark.Bookmark) (*bookmark.Bookmark, error) {
-	log := l.With("fn", "parse-buffer", "strategy", "notes", "id", old.ID)
+	log := l.With("stage", "parse-buffer", "strategy", "notes", "id", old.ID)
 
 	editedNotes := txt.ExtractBlockBytesRaw(buf, ns.sectionMarker, "")
 	if bytes.Equal([]byte(old.Notes), editedNotes) {

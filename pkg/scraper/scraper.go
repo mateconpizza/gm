@@ -42,8 +42,7 @@ type Scraper struct {
 	Options
 }
 
-func WithSpinner(sp spinner) OptFn { return func(o *Options) { o.sp = sp } }
-
+func WithSpinner(sp spinner) OptFn    { return func(o *Options) { o.sp = sp } }
 func WithLogger(l *slog.Logger) OptFn { return func(o *Options) { o.logger = l } }
 
 // Start fetches and parses the URL content.

@@ -79,7 +79,7 @@ func (e *Editor) Edit(ctx context.Context, content []byte, extension string) ([]
 	e.logger.Debug("editing file", "name", f.Name())
 
 	if err := sys.RunCmd(ctx, e.cmd, append(e.args, f.Name())...); err != nil {
-		return nil, fmt.Errorf("error running editor: %w", err)
+		return nil, fmt.Errorf("error editor: %w", err)
 	}
 
 	data, err := os.ReadFile(f.Name())
@@ -103,7 +103,7 @@ func (e *Editor) Open(ctx context.Context, p string) error {
 	e.logger.Debug("opening file", "name", p)
 
 	if err := sys.RunCmd(ctx, e.cmd, append(e.args, p)...); err != nil {
-		return fmt.Errorf("error running editor: %w", err)
+		return fmt.Errorf("error editor: %w", err)
 	}
 
 	return nil

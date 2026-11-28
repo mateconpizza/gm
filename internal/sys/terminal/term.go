@@ -156,7 +156,7 @@ func (t *Term) Input(p string) string {
 }
 
 func (t *Term) InputPassword(ctx context.Context) (string, error) {
-	log := t.logger.With("fn", "input-password")
+	log := t.logger.With("stage", "input-password")
 
 	if err := ctx.Err(); err != nil {
 		log.Debug("context already canceled before reading password", "error", err)
@@ -275,7 +275,7 @@ func (t *Term) ConfirmErr(ctx context.Context, q, def string) error {
 		return err
 	}
 
-	log := t.logger.With("fn", "confirm", "question", q)
+	log := t.logger.With("stage", "confirm", "question", q)
 
 	def = strings.ToLower(def)
 
@@ -313,7 +313,7 @@ func (t *Term) ConfirmErr(ctx context.Context, q, def string) error {
 
 // Choose prompts the user to enter one of the given options.
 func (t *Term) Choose(ctx context.Context, q string, opts []string, def string) (string, error) {
-	log := t.logger.With("fn", "choose", "question", q)
+	log := t.logger.With("stage", "choose", "question", q)
 
 	// the default can be a full option or a unique prefix ("b" -> "badges")
 	if def != "" {
@@ -344,7 +344,7 @@ func (t *Term) WaitForEnter(ctx context.Context, msg string) error { return Wait
 
 // ClearLine deletes n lines in the console.
 func (t *Term) ClearLine(n int) {
-	log := t.logger.With("fn", "clear-line", "lines", n)
+	log := t.logger.With("stage", "clear-line", "lines", n)
 
 	if !t.isInteractiveTerminal(n) {
 		log.Warn("skipping line clearing", "error", ErrNotInteractive)
@@ -356,7 +356,7 @@ func (t *Term) ClearLine(n int) {
 
 // ReplaceLines deletes n lines in the console and prints the given string.
 func (t *Term) ReplaceLines(n int, s string) {
-	log := t.logger.With("fn", "replace-lines", "lines", n)
+	log := t.logger.With("stage", "replace-lines", "lines", n)
 
 	if !t.isInteractiveTerminal(n) {
 		log.Warn("skipping line replacement", "error", ErrNotInteractive)
@@ -373,7 +373,7 @@ func (t *Term) ReplaceLine(s string) {
 
 // ClearChars deletes n characters in the console.
 func (t *Term) ClearChars(n int) {
-	log := t.logger.With("fn", "clear-chars", "count", n)
+	log := t.logger.With("stage", "clear-chars", "count", n)
 
 	if !t.isInteractiveTerminal(n) {
 		log.Warn("skipping character clearing", "error", ErrNotInteractive)
@@ -386,7 +386,7 @@ func (t *Term) ClearChars(n int) {
 
 // Clear clears the terminal.
 func (t *Term) Clear() {
-	log := t.logger.With("fn", "clear")
+	log := t.logger.With("stage", "clear")
 
 	if !t.isInteractiveTerminal(1) {
 		log.Warn("skipping terminal clear", "error", ErrNotInteractive)
@@ -455,12 +455,9 @@ func (t *Term) ShowCursor() error {
 	return err
 }
 
-func (t *Term) Height() int { return t.size.height }
-
-func (t *Term) Width() int { return t.size.width }
-
+func (t *Term) Height() int   { return t.size.height }
+func (t *Term) Width() int    { return t.size.width }
 func (t *Term) MaxWidth() int { return t.size.maxWidth }
-
 func (t *Term) MinWidth() int { return t.size.minWidth }
 
 // Print writes content to the terminal, paginating if the output
@@ -562,7 +559,7 @@ func (t *Term) paginate(ctx context.Context, content string) error {
 // withRestoredTerminal saves the terminal state, runs fn, then restores it
 // regardless of how fn exits. Safe to call even if stdin is not a terminal.
 func (t *Term) withRestoredTerminal(fn func() error) error {
-	log := t.logger.With("fn", "with-restored-terminal")
+	log := t.logger.With("stage", "with-restored-terminal")
 
 	if !t.isTerminal(int(os.Stdin.Fd())) {
 		log.Debug("not a terminal, skipping state restoration")
@@ -583,7 +580,7 @@ func (t *Term) withRestoredTerminal(fn func() error) error {
 }
 
 func (t *Term) saveTermState() error {
-	log := t.logger.With("fn", "save-term-state")
+	log := t.logger.With("stage", "save-term-state")
 	if !t.isTerminal(int(os.Stdin.Fd())) {
 		log.Debug("not a terminal, skipping state save")
 		return nil
@@ -592,7 +589,7 @@ func (t *Term) saveTermState() error {
 }
 
 func (t *Term) restoreTermState() error {
-	log := t.logger.With("fn", "restore-term-state")
+	log := t.logger.With("stage", "restore-term-state")
 	if !t.isTerminal(int(os.Stdin.Fd())) {
 		log.Debug("not a terminal, skipping state restoration")
 		return nil

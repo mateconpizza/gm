@@ -71,6 +71,7 @@ func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 
 	return picker.NewWithFormatter(
 		app, fm,
+		menu.WithLogger(app.Logger().With("op", "edit-bookmarks")),
 		menu.WithMultiSelection(),
 		menu.WithPreviewWindow(picker.PreviewWindowArg(app.Menu.Preview)),
 		menu.WithPreviewCmd(picker.PreviewCmd(app.Command(), app.DBBaseName(), p.Single())),

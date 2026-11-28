@@ -257,7 +257,7 @@ func completerTagsWithCount[T comparable, V any](m map[T]V, filter filterFn) Pro
 // getUserInputWithAttempts reads user input and validates against the options,
 // with a limited number of attempts (3).
 func getUserInputWithAttempts(ctx context.Context, pi *PromptInput) (string, error) {
-	log := pi.log().With("fn", "user-input")
+	log := pi.log().With("stage", "user-input")
 
 	var count int
 	for count < pi.maxRetries {

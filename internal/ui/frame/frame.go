@@ -34,10 +34,6 @@ type Icons struct {
 // OptFn is an option function for the frame.
 type OptFn func(*Options)
 
-type FrameBorders struct {
-	Header, Row, Mid, Footer string
-}
-
 // Options represents the configuration options for a Frame.
 type Options struct {
 	border      *FrameBorders
@@ -57,7 +53,7 @@ type Frame struct {
 // defaultOpts returns the default configuration options.
 func defaultOpts() Options {
 	return Options{
-		border:      defaultBorder,
+		border:      registry[BorderDefault],
 		borderColor: nil,
 		text:        make([]string, 0),
 		icons: &Icons{
@@ -70,10 +66,11 @@ func defaultOpts() Options {
 	}
 }
 
-func WithBorders(b *FrameBorders) OptFn                { return func(o *Options) { o.border = b } }
-func WithColorBorder(c func(args ...any) string) OptFn { return func(o *Options) { o.borderColor = c } }
-func WithIcons(i *Icons) OptFn                         { return func(o *Options) { o.icons = i } }
-func WithWriter(w io.Writer) OptFn                     { return func(o *Options) { o.writer = w } }
+func WithColor(c func(args ...any) string) OptFn { return func(o *Options) { o.borderColor = c } }
+func WithIcons(i *Icons) OptFn                   { return func(o *Options) { o.icons = i } }
+func WithWriter(w io.Writer) OptFn               { return func(o *Options) { o.writer = w } }
+func WithBorder(b Border) OptFn                  { return func(o *Options) { o.border = registry[b] } }
+func WithFrameBorder(b *FrameBorders) OptFn      { return func(o *Options) { o.border = b } }
 
 // Ln adds a new line.
 func (f *Frame) Ln() *Frame { return f.Text("\n") }
@@ -196,10 +193,10 @@ func (f *Frame) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (f *Frame) Borders() *FrameBorders { return f.border }
-func (f *Frame) IconsStyle() *Icons     { return f.icons }
-func (f *Frame) SetBorders(opt OptFn)   { opt(&f.Options) }
-func (f *Frame) SetWriter(w io.Writer)  { f.writer = w }
+func (f *Frame) Borders() *FrameBorders    { return f.border }
+func (f *Frame) IconsStyle() *Icons        { return f.icons }
+func (f *Frame) SetBorder(b *FrameBorders) { f.border = b }
+func (f *Frame) SetWriter(w io.Writer)     { f.writer = w }
 
 // Flush writes the current text content of the Frame to the writer and resets
 // it.

@@ -238,7 +238,7 @@ func RemoveBackups(ctx context.Context, d *deps.Deps) error {
 
 // Lock locks the database.
 func Lock(ctx context.Context, c consolePass, items []string, logger *slog.Logger) error {
-	log := logger.With("fn", "lock", "count", len(items))
+	log := logger.With("op", "lock", "count", len(items))
 
 	var locked, skipped int
 
@@ -446,7 +446,7 @@ func LockBackup(ctx context.Context, app *application.App, c *ui.Console) error 
 
 // Unlock unlocks the database.
 func Unlock(ctx context.Context, c consolePass, items []string, logger *slog.Logger) error {
-	log := logger.With("fn", "unlock")
+	log := logger.With("op", "unlock")
 
 	log.Debug("unlocking databases", "count", len(items))
 
@@ -581,25 +581,14 @@ func Backups(ctx context.Context, d *deps.Deps) ([]string, error) {
 }
 
 // MigrationsStatus prints the current database schema and SQLite versions.
-func MigrationsStatus(ctx context.Context, d *deps.Deps) error {
-	r, err := d.Repository()
-	if err != nil {
-		return err
-	}
-
-	c := d.Console()
+func MigrationsStatus(ctx context.Context, r *db.SQLite, app *application.App, c *ui.Console) error {
 	p, f := c.Palette(), c.Frame()
 	header := func() string {
 		return p.BrightYellow.Wrap(c.Glyphs().Square+" ", p.Bold)
 	}
 	f.CustomFunc(header, p.Bold.Sprint("Configuring database")).Ln()
 
-	app, err := d.Application(ctx)
-	if err != nil {
-		return err
-	}
-
-	if err = r.UpdateAppVersion(ctx, app.Version()); err != nil {
+	if err := r.UpdateAppVersion(ctx, app.Version()); err != nil {
 		return fmt.Errorf("app version update failed: %w", err)
 	}
 
@@ -659,7 +648,7 @@ func BackupList(ctx context.Context, d *deps.Deps) error {
 
 // IsInitializedFromPath checks if the database is initialized.
 func IsInitializedFromPath(ctx context.Context, p string) (bool, error) {
-	log := slog.Default().With("fn", "db-is-initialized", "path", p)
+	log := slog.Default().With("op", "db-is-initialized", "path", p)
 
 	r, err := db.New(ctx, p)
 	if err != nil {

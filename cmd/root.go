@@ -31,6 +31,7 @@ func NewRootCmd(app *application.App) *cobra.Command {
 			command.HookEnsureAppInitialize(app),
 			command.HookInjectApp(app),
 			command.HookEnsureDatabase(app),
+			command.HookAppCfgVal(app),
 			command.HookFormatter(app),
 			command.HookGitManager(app),
 		),
@@ -42,13 +43,13 @@ func NewRootCmd(app *application.App) *cobra.Command {
 
 	// initialize application state before command execution
 	cobra.OnInitialize(func() {
-		initAppConfig(app)
-
 		app.Initialize()
 
 		// set up git env
-		remote, _ := git.Remote(c.Context(), app.Path.Git())
-		app.Git.Remote = remote
+		if app.Git.Enabled {
+			remote, _ := git.Remote(c.Context(), app.Path.Git())
+			app.Git.Remote = remote
+		}
 	})
 
 	// register cleanup hooks to be executed on shutdown/exit
@@ -96,7 +97,8 @@ func rootCmdFunc(app *application.App) command.HookE {
 
 func setupRootCmd(c *cobra.Command) {
 	// add custom template function used inside usage/help templates
-	cobra.AddTemplateFunc("hasFlags", command.HasFlags)
+	cobra.AddTemplateFunc("hasFlags", command.TemplateHasFlags)
+	cobra.AddTemplateFunc("flagUsages", command.TemplateFlagUsages)
 
 	// override default usage template with a custom one
 	c.SetUsageTemplate(command.UsageTemplate)

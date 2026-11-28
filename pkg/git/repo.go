@@ -25,15 +25,20 @@ type CommitMessage string
 
 func (cm CommitMessage) String() string { return string(cm) }
 
+// RepoAction is the verb that starts a commit subject:
+// "<repo> <action> <subject> (<stats>)".
 type RepoAction string
 
 const (
 	Add    RepoAction = "add"
-	Del    RepoAction = "del"
+	Delete RepoAction = "del"
+	Drop   RepoAction = "drop"
 	Edit   RepoAction = "edit"
-	Update RepoAction = "update"
 	Rename RepoAction = "rename"
+	Update RepoAction = "update"
 )
+
+func (ra RepoAction) String() string { return string(ra) }
 
 type (
 	ReaderFunc      func(ctx context.Context, path string, total int) ([]*bookmark.Bookmark, error)

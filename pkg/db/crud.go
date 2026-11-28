@@ -41,7 +41,7 @@ const bookmarkColumns = `
 
 // InsertOne creates a new record in the main table.
 func (r *SQLite) InsertOne(ctx context.Context, b *bookmark.Bookmark) (int64, error) {
-	log := r.logger.With("fn", "db-insert-one", "db", r.Name())
+	log := r.logger.With("stage", "db-insert-one", "db", r.Name())
 
 	if err := bookmark.Validate(b); err != nil {
 		log.Debug("validation failed", "url", b.URL, "error", err)
@@ -74,7 +74,7 @@ func (r *SQLite) DeleteMany(ctx context.Context, ids []int) error {
 		return ErrRecordIDNotProvided
 	}
 
-	log := r.logger.With("fn", "db-delete-many", "db", r.Name())
+	log := r.logger.With("stage", "db-delete-many", "db", r.Name())
 	log.Debug("deleting bookmarks", "count", n, "ids", ids)
 
 	err := r.WithTx(ctx, func(tx *sqlx.Tx) error {
@@ -115,7 +115,7 @@ func (r *SQLite) DeleteMany(ctx context.Context, ids []int) error {
 
 // UpdateOne updates an existing bookmark by ID (or URL).
 func (r *SQLite) UpdateOne(ctx context.Context, b *bookmark.Bookmark) error {
-	log := r.logger.With("fn", "db-update-one", "db", r.Name(), "id", b.ID, "url", b.URL)
+	log := r.logger.With("stage", "db-update-one", "db", r.Name(), "id", b.ID, "url", b.URL)
 	log.Debug("updating bookmark")
 
 	err := r.WithTx(ctx, func(tx *sqlx.Tx) error {
@@ -179,7 +179,7 @@ func (r *SQLite) updateRecordTx(ctx context.Context, tx *sqlx.Tx, b *bookmark.Bo
 	}
 
 	if n, err := res.RowsAffected(); err == nil {
-		r.logger.Debug("bookmark record updated", "fn", "db-update-record", "id", b.ID, "rows", n)
+		r.logger.Debug("bookmark record updated", "stage", "db-update-record", "id", b.ID, "rows", n)
 	}
 
 	return nil
@@ -187,7 +187,7 @@ func (r *SQLite) updateRecordTx(ctx context.Context, tx *sqlx.Tx, b *bookmark.Bo
 
 // All returns all bookmarks.
 func (r *SQLite) All(ctx context.Context) ([]*bookmark.Bookmark, error) {
-	log := r.logger.With("fn", "db-all", "db", r.Name())
+	log := r.logger.With("stage", "db-all", "db", r.Name())
 	log.Debug("fetching all bookmarks")
 
 	q := `
@@ -215,7 +215,7 @@ func (r *SQLite) All(ctx context.Context) ([]*bookmark.Bookmark, error) {
 
 // ByID returns a record by its ID in the give table.
 func (r *SQLite) ByID(ctx context.Context, bID int) (*bookmark.Bookmark, error) {
-	log := r.logger.With("fn", "db-by-id", "db", r.Name(), "id", bID)
+	log := r.logger.With("stage", "db-by-id", "db", r.Name(), "id", bID)
 
 	maxID := r.MaxID(ctx)
 	if bID > maxID {
@@ -339,7 +339,7 @@ func (r *SQLite) ByTag(ctx context.Context, tag string) ([]*bookmark.Bookmark, e
 
 // ByQuery returns records by query in the give table.
 func (r *SQLite) ByQuery(ctx context.Context, query string) ([]*bookmark.Bookmark, error) {
-	log := r.logger.With("fn", "db-by-query", "db", r.Name(), "query", query)
+	log := r.logger.With("stage", "db-by-query", "db", r.Name(), "query", query)
 	log.Debug("getting records by query")
 
 	q := `
@@ -377,7 +377,7 @@ func (r *SQLite) ByQuery(ctx context.Context, query string) ([]*bookmark.Bookmar
 func (r *SQLite) MaxID(ctx context.Context) int {
 	var lastIndex int
 	if err := r.DB.QueryRowxContext(ctx, "SELECT COALESCE(MAX(id), 0) FROM bookmarks").Scan(&lastIndex); err != nil {
-		r.logger.Debug("max id failed", "fn", "db-max-id", "error", err)
+		r.logger.Debug("max id failed", "stage", "db-max-id", "error", err)
 		return 0
 	}
 
@@ -386,7 +386,7 @@ func (r *SQLite) MaxID(ctx context.Context) int {
 
 // WithTx executes a function within a transaction.
 func (r *SQLite) WithTx(ctx context.Context, fn func(tx *sqlx.Tx) error) error {
-	log := r.logger.With("fn", "db-with-tx", "db", r.Name())
+	log := r.logger.With("stage", "db-with-tx", "db", r.Name())
 
 	if err := ctx.Err(); err != nil {
 		log.Debug("context done before transaction", "cause", context.Cause(ctx))
@@ -432,7 +432,7 @@ func (r *SQLite) WithTx(ctx context.Context, fn func(tx *sqlx.Tx) error) error {
 }
 
 func (r *SQLite) AddVisit(ctx context.Context, bID int) error {
-	log := r.logger.With("fn", "db-add-visit", "db", r.Name(), "id", bID)
+	log := r.logger.With("stage", "db-add-visit", "db", r.Name(), "id", bID)
 
 	err := r.WithTx(ctx, func(tx *sqlx.Tx) error {
 		return updateVisit(ctx, tx, bID)
@@ -447,7 +447,7 @@ func (r *SQLite) AddVisit(ctx context.Context, bID int) error {
 }
 
 func (r *SQLite) SetFavorite(ctx context.Context, b *bookmark.Bookmark) error {
-	log := r.logger.With("fn", "db-set-favorite", "db", r.Name(), "id", b.ID)
+	log := r.logger.With("stage", "db-set-favorite", "db", r.Name(), "id", b.ID)
 
 	err := r.WithTx(ctx, func(tx *sqlx.Tx) error {
 		return updateFavorite(ctx, tx, b)
@@ -517,7 +517,7 @@ func (r *SQLite) ByOrder(ctx context.Context, column, sortBy string) ([]*bookmar
 func (r *SQLite) Count(ctx context.Context, table Table) int {
 	var n int
 	if err := r.DB.QueryRowxContext(ctx, fmt.Sprintf("SELECT COUNT(*) FROM %s", table)).Scan(&n); err != nil {
-		r.logger.Debug("count failed", "fn", "db-count", "table", table, "error", err)
+		r.logger.Debug("count failed", "stage", "db-count", "table", table, "error", err)
 		return 0
 	}
 
@@ -526,7 +526,7 @@ func (r *SQLite) Count(ctx context.Context, table Table) int {
 
 // Has checks if a record exists in the main table.
 func (r *SQLite) Has(ctx context.Context, bURL string) (*bookmark.Bookmark, bool) {
-	log := r.logger.With("fn", "db-has", "db", r.Name(), "url", bURL)
+	log := r.logger.With("stage", "db-has", "db", r.Name(), "url", bURL)
 
 	var exists bool
 	err := r.DB.QueryRowxContext(ctx, "SELECT EXISTS(SELECT 1 FROM bookmarks WHERE url = ?)", bURL).
@@ -573,7 +573,7 @@ func (r *SQLite) bySQL(ctx context.Context, q string, args ...any) ([]*bookmark.
 
 // deleteOneTx deletes an single record in the given table.
 func (r *SQLite) deleteOneTx(ctx context.Context, tx *sqlx.Tx, b *bookmark.Bookmark) error {
-	log := r.logger.With("fn", "db-delete-one-tx", "id", b.ID, "url", b.URL)
+	log := r.logger.With("stage", "db-delete-one-tx", "id", b.ID, "url", b.URL)
 	log.Debug("deleting record")
 
 	// remove tags relationships first
@@ -600,7 +600,7 @@ func (r *SQLite) deleteOneTx(ctx context.Context, tx *sqlx.Tx, b *bookmark.Bookm
 
 // deleteAll deletes all records in the give table.
 func (r *SQLite) deleteAll(ctx context.Context, tx *sqlx.Tx, ts ...Table) error {
-	log := r.logger.With("fn", "db-delete-all", "db", r.Name())
+	log := r.logger.With("stage", "db-delete-all", "db", r.Name())
 
 	if len(ts) == 0 {
 		log.Debug("no tables to delete")
@@ -624,7 +624,7 @@ func (r *SQLite) deleteAll(ctx context.Context, tx *sqlx.Tx, ts ...Table) error 
 }
 
 func (r *SQLite) insertBulkPtr(ctx context.Context, bs []*bookmark.Bookmark) error {
-	log := r.logger.With("fn", "db-insert-bulk", "db", r.Name())
+	log := r.logger.With("stage", "db-insert-bulk", "db", r.Name())
 	log.Debug("inserting records", "count", len(bs))
 
 	sort.Slice(bs, func(i, j int) bool {
@@ -661,7 +661,7 @@ func (r *SQLite) insertIntoTx(ctx context.Context, tx *sqlx.Tx, b *bookmark.Book
 		return 0, fmt.Errorf("failed to associate tags: %w", err)
 	}
 
-	r.logger.Debug("record inserted in tx", "fn", "db-insert-into-tx", "id", bID, "url", b.URL)
+	r.logger.Debug("record inserted in tx", "stage", "db-insert-into-tx", "id", bID, "url", b.URL)
 
 	return bID, nil
 }

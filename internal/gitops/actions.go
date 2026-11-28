@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	files "github.com/mateconpizza/gofiles"
@@ -55,7 +54,7 @@ func CommitChanges(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) e
 
 // Sync stages tracked bookmark data and commits any resulting changes to Git.
 func Sync(ctx context.Context, app *application.App, gm *git.Mgr, msg git.CommitMessage) error {
-	log := app.Logger().With("fn", "git-sync", "db", app.DBBaseName())
+	log := app.Logger().With("op", "git-sync", "db", app.DBBaseName())
 
 	log.Debug("starting")
 
@@ -102,7 +101,7 @@ func Sync(ctx context.Context, app *application.App, gm *git.Mgr, msg git.Commit
 }
 
 func SyncAll(ctx context.Context, w io.Writer, app *application.App, c *ui.Console) error {
-	log := app.Logger().With("fn", "git-sync-all")
+	log := app.Logger().With("op", "git-sync-all")
 
 	p := c.Palette()
 
@@ -253,31 +252,41 @@ func NewReadmeFile(w io.Writer, cfg *ReadmeCfg, stats *git.RepoStats, bs []*book
 	).Render()
 }
 
-var actionRe = regexp.MustCompile(`^(add|update|del|edit|import|sync|http|wayback|commit|params|gpg|rename|initialized|yaml|json)\b`)
-
 // newHighlighter returns a function that closes over the pre-computed map.
 func newHighlighter(p *ansi.Palette) func(string) string {
-	replacements := map[string]string{
-		"add":         p.BrightCyan.Sprint("add"),
-		"update":      p.BrightBlue.Sprint("update"),
-		"del":         p.BrightRed.Sprint("del"),
-		"edit":        p.BrightYellow.Sprint("edit"),
-		"import":      p.BrightYellow.Sprint("import"),
-		"sync":        p.Cyan.Sprint("sync"),
-		"http":        p.Magenta.Sprint("http"),
-		"wayback":     p.Red.Sprint("wayback"),
-		"commit":      p.BrightMagenta.Sprint("commit"),
-		"params":      p.Blue.Sprint("params"),
-		"gpg":         p.Red.Sprint("gpg"),
-		"yaml":        p.BrightYellow.Sprint("yaml"),
-		"json":        p.Green.Sprint("json"),
-		"rename":      p.BrightYellow.Sprint("rename"),
-		"initialized": p.Red.Sprint("initialized"),
+	styles := map[string]ansi.Style{
+		// git repo actions
+		git.Add.String():    p.BrightCyan,
+		git.Delete.String(): p.BrightRed,
+		git.Drop.String():   p.Yellow,
+		git.Edit.String():   p.BrightYellow,
+		git.Rename.String(): p.BrightYellow,
+		git.Update.String(): p.BrightBlue,
+
+		// others
+		"import":      p.BrightYellow,
+		"sync":        p.Cyan,
+		"http":        p.Magenta,
+		"wayback":     p.Red,
+		"commit":      p.BrightMagenta,
+		"params":      p.Blue,
+		"gpg":         p.Red,
+		"yaml":        p.BrightYellow,
+		"json":        p.Green,
+		"initialized": p.Red,
 	}
 
 	return func(msg string) string {
-		return actionRe.ReplaceAllStringFunc(msg, func(v string) string {
-			return replacements[v]
-		})
+		action, rest, found := strings.Cut(msg, " ")
+
+		style, ok := styles[action]
+		if !ok {
+			return msg
+		}
+		if !found {
+			return style.Sprint(action)
+		}
+
+		return style.Sprint(action) + " " + rest
 	}
 }

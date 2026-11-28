@@ -15,8 +15,8 @@ import (
 type fakeSpinner struct{}
 
 func (sp fakeSpinner) Start(ctx context.Context) {}
-
-func (sp fakeSpinner) Done(mesg ...string) {}
+func (sp fakeSpinner) Done(mesg ...string)       {}
+func (sp fakeSpinner) UpdatePrefix(s string)     {}
 
 func TestBookmarkStrategyParseBufferDelegates(t *testing.T) {
 	t.Parallel()

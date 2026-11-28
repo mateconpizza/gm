@@ -121,7 +121,7 @@ func TestHookSummaryWrite(t *testing.T) {
 				testutil.NewFile(t, dir, git.SummaryFileName, []byte(tt.summary))
 			}
 
-			gitRunner := testutil.NewFakeGitExecuter().
+			gitRunner := testutil.NewGitFakeExecuter().
 				On("status", tt.status, tt.statusErr).
 				Run
 
@@ -271,7 +271,7 @@ func TestHookReadme(t *testing.T) {
 			g := testutil.NewGit(
 				t,
 				t.TempDir(),
-				git.WithExecuter(testutil.NewFakeGitExecuter().Run),
+				git.WithExecuter(testutil.NewGitFakeExecuter().Run),
 			)
 
 			ctx, cancel := context.WithCancel(t.Context())
@@ -333,7 +333,7 @@ func TestHookHasChanges(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			runner := testutil.NewFakeGitExecuter().
+			runner := testutil.NewGitFakeExecuter().
 				On("status", tt.status, tt.statusErr).
 				Run
 			g := testutil.NewGit(t, t.TempDir(), git.WithExecuter(runner))

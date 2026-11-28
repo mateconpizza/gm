@@ -18,7 +18,10 @@ import (
 	"github.com/mateconpizza/gm/internal/dbops"
 	"github.com/mateconpizza/gm/internal/gitops"
 	"github.com/mateconpizza/gm/internal/locker"
+	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
+	"github.com/mateconpizza/gm/internal/ui/frame"
+	"github.com/mateconpizza/gm/internal/ui/txt"
 	"github.com/mateconpizza/gm/pkg/ansi"
 	"github.com/mateconpizza/gm/pkg/db"
 	"github.com/mateconpizza/gm/pkg/git"
@@ -34,32 +37,31 @@ const (
 	AnnotationSkipFormatter = "skip-formatter"
 	AnnotationSkipGitCheck  = "skip-git-check"
 	AnnotationSkipGitSync   = "skip-git-sync"
-	AnnotationSkipGitReadme = "skip=git-readme"
+	AnnotationSkipGitReadme = "skip-git-readme"
+	AnnotationSkipAppCfg    = "skip-app-cfg-validation"
 )
 
 var (
-	// SkipDBCheck is used in subcmds declarations to skip the database existence
-	// check.
+	// SkipDBCheck skips the database existence check.
 	SkipDBCheck = map[string]string{AnnotationSkipDBCheck: "true"}
 
-	// SkipGitSync is used in subcmds declarations to skip the git commit.
+	// SkipGitSync skips the git commit.
 	SkipGitSync = map[string]string{AnnotationSkipGitSync: "true"}
 
-	// SkipGitCheck is used in subcmds declarations to skip the git existence
-	// check.
+	// SkipGitCheck skips the git existence check.
 	SkipGitCheck = map[string]string{AnnotationSkipGitCheck: "true"}
 
-	// SkipGitReadmeCheck is used in subcmds declarations to skip the git readme
-	// enable check.
+	// SkipGitReadmeCheck skips the git README check.
 	SkipGitReadmeCheck = map[string]string{AnnotationSkipGitReadme: "true"}
 
-	// SkipFormatter is used in subcmds declarations to skip the output format
-	// validation.
+	// SkipFormatter skips output format validation.
 	SkipFormatter = map[string]string{AnnotationSkipFormatter: "true"}
 
-	// databaseChecked tracks whether the database check has already been
-	// performed in the current process.
-	databaseChecked bool = false
+	// SkipAppConfigValidation skips application config validation.
+	SkipAppConfigValidation = map[string]string{AnnotationSkipAppCfg: "true"}
+
+	// databaseChecked tracks whether the database check has run.
+	databaseChecked bool
 )
 
 // ChainAnnotations merges multiple annotation maps into one.
@@ -94,12 +96,25 @@ func ChainHooks(hooks ...HookE) HookE {
 	}
 }
 
+// PrependHookE adds hooks before the command's existing PreRunE.
+func PrependHookE(c *cobra.Command, hooks ...HookE) {
+	hooks = append(hooks, HookE(c.PreRunE))
+	c.PreRunE = ChainHooks(hooks...)
+}
+
+// AppendHookE adds hooks after the command's existing PreRunE.
+func AppendHookE(c *cobra.Command, hooks ...HookE) {
+	hooks = append([]HookE{HookE(c.PreRunE)}, hooks...)
+	c.PreRunE = ChainHooks(hooks...)
+}
+
 // HookEnsureDatabase ensures the database exists before command execution.
 // Skips check for unlock operations and commands annotated with "skip-db-check".
 // Returns an error if database is missing, locked, or needs initialization.
 func HookEnsureDatabase(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
-		log := app.Logger().With("hook", "ensure-db", "command", cmd.CommandPath())
+		log := app.Logger().With("hook", "ensure-db", "cmd", cmdPathFmt(cmd))
+
 		if cmd.HasParent() {
 			log = log.With("parent", cmd.Parent().Name())
 		}
@@ -169,19 +184,16 @@ func HookCheckIfDatabaseInitialized(cmd *cobra.Command, _ []string) error {
 // HookGitEnsureEnv ensures Git environment is properly set up.
 func HookGitEnsureEnv(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
-		log := app.Logger().With("hook", "git-ensure-env", "command", cmd.CommandPath())
+		log := app.Logger().With("hook", "git-ensure-env", "cmd", cmdPathFmt(cmd))
 
-		// This will handle when the `c.DisableFlagParsing` is true and show help command.
-		for _, arg := range args {
-			if arg == "-h" || arg == "--help" || arg == "help" {
-				_ = cmd.Help()
-				os.Exit(0)
-			}
+		if hasHelpArg(args) {
+			_ = cmd.Help()
+			return app.Failure()
 		}
 
 		for c := cmd; c != nil; c = c.Parent() {
 			if v, ok := c.Annotations[AnnotationSkipGitCheck]; ok && v == "true" {
-				log.Debug("skipping git environment check", "skipped_by", c.CommandPath())
+				log.Debug("skipping git environment check", "skipped_by", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
 				return nil
 			}
 		}
@@ -223,19 +235,16 @@ func HookGitSync(app *application.App) HookE {
 			return err
 		}
 
-		for _, arg := range args {
-			if arg == "-h" || arg == "--help" || arg == "help" {
-				_ = cmd.Help()
-				os.Exit(0)
-			}
+		if hasHelpArg(args) {
+			_ = cmd.Help()
+			return app.Failure()
 		}
 
-		log := app.Logger().With("hook", "git-sync", "command", cmd.CommandPath())
+		log := app.Logger().With("hook", "git-sync", "cmd", cmdPathFmt(cmd))
 
-		// Walk up the command chain: skip if any ancestor declares skip-git-sync
 		for c := cmd; c != nil; c = c.Parent() {
 			if v, ok := c.Annotations[AnnotationSkipGitSync]; ok && v == "true" {
-				log.Debug("skipping git sync", "skipped_by", c.CommandPath())
+				log.Debug("skipping git sync", "skipped_by", cmdPathFmt(cmd))
 				return nil
 			}
 		}
@@ -249,9 +258,15 @@ func HookGitSync(app *application.App) HookE {
 			msg = cmd.Name()
 		}
 
-		app.Git.SetWriter(os.Stdout)
+		if !app.GitEnabled() {
+			log.Debug("git disabled in app config, skipping")
+			return nil
+		}
+
+		app.Git.SetWriter(cmd.OutOrStdout())
 		gm, err := app.Git.Manager()
 		if err != nil {
+			log.Error("git manager", "error", err)
 			return err
 		}
 
@@ -272,16 +287,16 @@ func HookGitPrune(app *application.App) HookE {
 			return err
 		}
 
-		for _, arg := range args {
-			if arg == "-h" || arg == "--help" || arg == "help" {
-				_ = cmd.Help()
-				os.Exit(0)
-			}
+		if hasHelpArg(args) {
+			_ = cmd.Help()
+			return app.Failure()
 		}
 
-		log := app.Logger().With("hook", "git-prune", "command", cmd.CommandPath())
-		log.Debug("checks for differences between database and local repo and syncs them")
-		app.Git.SetWriter(os.Stdout)
+		log := app.Logger().With("hook", "git-prune", "cmd", cmdPathFmt(cmd))
+		log.Debug("checking tracked repositories")
+
+		app.Git.SetWriter(cmd.OutOrStdout())
+
 		gm, err := app.Git.Manager()
 		if err != nil {
 			return err
@@ -316,16 +331,25 @@ func HookGitPrune(app *application.App) HookE {
 }
 
 func HookGitEnsureTracked(app *application.App) HookE {
-	return func(cmd *cobra.Command, args []string) error {
+	return func(cmd *cobra.Command, _ []string) error {
+		log := app.Logger().With("hook", "git-ensure-tracked", "cmd", cmdPathFmt(cmd))
+		dbName := app.DBBaseName()
+
 		gm, err := app.Git.Manager()
 		if err != nil {
+			log.Warn("failed to get git manager", "error", err)
 			return err
 		}
-		if gm.IsTracked(app.DBBaseName()) {
+
+		if gm.IsTracked(dbName) {
+			log.Debug("database is tracked", "db", dbName)
 			return nil
 		}
 
-		return fmt.Errorf("%w: %q", git.ErrGitNotTracked, app.DBBaseName())
+		err = fmt.Errorf("%w: %q", git.ErrGitNotTracked, dbName)
+		log.Warn("database is not tracked", "db", dbName, "error", err)
+
+		return err
 	}
 }
 
@@ -333,7 +357,7 @@ func HookGitEnsureTracked(app *application.App) HookE {
 // since both are protected names the app relies on internally.
 func HookValidateRenameTarget(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
-		log := app.Logger().With("fn", "validate-rename-target")
+		log := app.Logger().With("hook", "validate-rename-target")
 
 		strip := func(s string) string {
 			return strings.TrimSuffix(s, filepath.Ext(s))
@@ -373,14 +397,14 @@ func HookValidateRenameTarget(app *application.App) HookE {
 // HookGitEnableLogging returns a hook that enables git command logging.
 func HookGitEnableLogging(app *application.App) Hook {
 	return func(cmd *cobra.Command, args []string) {
-		app.Git.SetWriter(os.Stdout)
+		app.Git.SetWriter(cmd.OutOrStdout())
 	}
 }
 
 // HookInjectApp returns a hook that injects the app into the command context.
 func HookInjectApp(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
-		log := app.Logger().With("hook", "inject-app", "command", cmd.CommandPath())
+		log := app.Logger().With("hook", "inject-app", "cmd", cmdPathFmt(cmd))
 
 		ctx := cmd.Context()
 		if ctx == nil {
@@ -409,11 +433,11 @@ func HookInjectApp(app *application.App) HookE {
 // flags.
 func HookFormatter(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
-		log := app.Logger().With("hook", "formatter", "command", cmd.CommandPath())
+		log := app.Logger().With("hook", "formatter", "cmd", cmdPathFmt(cmd))
 
 		for c := cmd; c != nil; c = c.Parent() {
 			if v, ok := c.Annotations[AnnotationSkipFormatter]; ok && v == "true" {
-				log.Debug("skipping UI formatter set", "skipped_by", c.CommandPath())
+				log.Debug("skipping UI formatter set", "skipped_by", cmdPathFmt(cmd))
 				return nil
 			}
 		}
@@ -428,21 +452,28 @@ func HookFormatter(app *application.App) HookE {
 			return err
 		}
 
-		app.WithFormatter(fm)
+		app.SetFormatter(fm)
 		log.Debug("formatter set and registered", "format", app.Menu.Format)
 
 		return nil
 	}
 }
 
-func HookValidateFlags(flag *string, supported []string) HookE {
-	return func(cmd *cobra.Command, args []string) error {
-		if !slices.Contains(supported, *flag) {
-			return fmt.Errorf("%w %q; valid options: %s",
-				ErrInvalidOption,
-				*flag,
-				strings.Join(supported, ", "))
+func HookFlagValidation(name string, supported []string) HookE {
+	return func(cmd *cobra.Command, _ []string) error {
+		if !cmd.Flags().Changed(name) {
+			return nil
 		}
+
+		value, err := cmd.Flags().GetString(name)
+		if err != nil {
+			return err
+		}
+
+		if !slices.Contains(supported, value) {
+			return InvalidErr(application.Name, "--"+name, value, supported, ErrInvalidOption)
+		}
+
 		return nil
 	}
 }
@@ -474,12 +505,7 @@ func HookEnsureAppInitialize(app *application.App) HookE {
 // when git is enabled.
 func HookGitManager(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
-		log := app.Logger().With("hook", "git-manager", "command", cmd.CommandPath())
-
-		if !app.Git.Enabled {
-			log.Debug("git is disabled, skipping git manager initialization")
-			return nil
-		}
+		log := app.Logger().With("hook", "git-manager", "cmd", cmdPathFmt(cmd))
 
 		gm, err := gitops.NewManager(app)
 		if err != nil {
@@ -493,13 +519,51 @@ func HookGitManager(app *application.App) HookE {
 	}
 }
 
+// HookAppCfgVal validates application configuration unless skipped by an
+// annotation.
+func HookAppCfgVal(app *application.App) HookE {
+	return func(cmd *cobra.Command, args []string) error {
+		log := app.Logger().With("hook", "app-cfg-validation", "cmd", cmdPathFmt(cmd))
+
+		for c := cmd; c != nil; c = c.Parent() {
+			if v, ok := c.Annotations[AnnotationSkipAppCfg]; ok && v == "true" {
+				log.Debug("skipping config validation", "skipped_by", cmdPathFmt(cmd))
+				return nil
+			}
+		}
+
+		fn := func(name, value string, opts []string) error {
+			return InvalidErr(app.Name, name, value, opts, application.ErrInvalidConfig)
+		}
+
+		if _, ok := frame.Lookup(app.UI.Border); !ok {
+			return fn("ui.border", app.UI.Border.String(), frame.Borders())
+		}
+
+		if err := application.LoadGlyphs(app); err != nil {
+			return fn("ui.glyphs", app.UI.GlyphMode.String(), formatter.ValidGlyphs())
+		}
+
+		f := append(formatter.ValidFormats(), application.OutputFormat)
+		if _, ok := formatter.Lookup(formatter.Format(app.UI.Format)); !ok {
+			return fn("ui.format", app.UI.Format, f)
+		}
+
+		if _, ok := formatter.Lookup(formatter.Format(app.Menu.Format)); !ok {
+			return fn("menu.format", app.Menu.Format, f)
+		}
+
+		return nil
+	}
+}
+
 func HookGitReadmeEnable(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
-		log := app.Logger().With("hook", "git-readme", "command", cmd.CommandPath())
+		log := app.Logger().With("hook", "git-readme", "cmd", cmdPathFmt(cmd))
 
 		for c := cmd; c != nil; c = c.Parent() {
 			if v, ok := c.Annotations[AnnotationSkipGitReadme]; ok && v == "true" {
-				log.Debug("skipping git readme check", "skipped_by", c.CommandPath())
+				log.Debug("skipping git readme check", "skipped_by", cmdPathFmt(cmd))
 				return nil
 			}
 		}
@@ -527,6 +591,31 @@ func HookGitStatus(app *application.App) Hook {
 	}
 }
 
+func HookCompletion(opts []string) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		if len(args) > 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		return opts, cobra.ShellCompDirectiveNoFileComp
+	}
+}
+
+// InvalidErr returns a formatted validation error detailing the invalid value
+// and supported options.
+func InvalidErr(root, name, value string, supported []string, err error) error {
+	newErr := func(opts string) error {
+		return fmt.Errorf("%w %s: %q, opts: %s", err, name, value, opts)
+	}
+
+	// With no options, the message is exactly the text before the first option.
+	indent := strings.Repeat(" ", txt.VisibleWidth(root+": "+newErr("").Error()))
+
+	width := max(terminal.NewSize().Width()-len(indent), 30) // termWidth returns 0 when not a terminal
+	opts := strings.ReplaceAll(wrapAtWidth(supported, width), "\n", "\n"+indent)
+
+	return newErr(opts)
+}
+
 // checkDatabaseLocked checks if the database is locked.
 func checkDatabaseLocked(p string) error {
 	err := locker.IsLocked(p)
@@ -541,7 +630,7 @@ func checkDatabaseLocked(p string) error {
 }
 
 func dispatch(cmd *cobra.Command, app *application.App) bool {
-	log := app.Logger().With("command", cmd.CommandPath())
+	log := app.Logger().With("cmd", cmdPathFmt(cmd), "stage", "dispatch")
 
 	// Skip Home initialized check
 	if cmd.CommandPath() == app.Cmd+" init" {
@@ -557,3 +646,16 @@ func dispatch(cmd *cobra.Command, app *application.App) bool {
 
 	return false
 }
+
+func hasHelpArg(args []string) bool {
+	for _, arg := range args {
+		switch arg {
+		case "-h", "--help", "help":
+			return true
+		}
+	}
+
+	return false
+}
+
+func cmdPathFmt(c *cobra.Command) string { return strings.ReplaceAll(c.CommandPath(), " ", "-") }

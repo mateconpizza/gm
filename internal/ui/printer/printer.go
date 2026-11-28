@@ -96,7 +96,7 @@ func Print(ctx context.Context, c *ui.Console, bs []*bookmark.Bookmark, fn forma
 func Notes(ctx context.Context, c *ui.Console, bs []*bookmark.Bookmark) error {
 	f := frame.New(
 		frame.WithWriter(c.Writer()),
-		frame.WithBorders(frame.NewBorders("# ", "", "## ", "")),
+		frame.WithFrameBorder(frame.NewBorders("# ", "", "## ", "")),
 	)
 
 	w := c.MinWidth()
@@ -326,7 +326,7 @@ func DatabaseDecorator(app *application.App) func(info *FileInfo) *FileInfo {
 	return func(info *FileInfo) *FileInfo {
 		baseName := files.StripExts(info.Base)
 		isDefault := baseName == app.DBBaseName()
-		isTracked := gm != nil && gm.IsEnabled() && gm.IsTracked(baseName)
+		isTracked := gm != nil && gm.IsInitialized() && gm.IsTracked(baseName)
 		isLocked := filepath.Ext(info.Base) == locker.Extension.String()
 
 		var sb strings.Builder
@@ -443,9 +443,6 @@ func RepoStats(ctx context.Context, d *deps.Deps, gitInfo GitInfoFunc) error {
 
 		return nil
 	}
-
-	f := d.Console().Frame()
-	f.SetBorders(frame.WithBordersSmallBlock2())
 
 	s, err := dbops.RepoInfo(ctx, d)
 	if err != nil {

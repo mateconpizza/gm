@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -52,7 +53,7 @@ func newExportHTMLCmd(app *application.App) *cobra.Command {
 		Use:   "html [id|query]",
 		Short: "export to HTML Netscape",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m := setupMenu(app, " export to HTML ")
+			m := setupMenu(app, " export to HTML ", app.Logger().With("op", "export-html"))
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 				return bookio.WriteNetscapeHTML(bs, os.Stdout)
 			})
@@ -66,7 +67,7 @@ func newExportJSONCmd(app *application.App) *cobra.Command {
 		Use:   "json [id|query]",
 		Short: "export to JSON",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m := setupMenu(app, " export to JSON ")
+			m := setupMenu(app, " export to JSON ", app.Logger().With("op", "export-json"))
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 				bj := make([]*bookmark.Record, 0, len(bs))
 				for i := range bs {
@@ -84,7 +85,7 @@ func newExportCSVCmd(app *application.App) *cobra.Command {
 		Use:   "csv [id|query]",
 		Short: "export to CSV",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m := setupMenu(app, " export to CSV ")
+			m := setupMenu(app, " export to CSV ", app.Logger().With("op", "export-csv"))
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 				return bookio.WriteCSV(os.Stdout, bs, bookio.ParseCSVFields(app.Flags.Field))
 			})
@@ -100,7 +101,7 @@ func newExportMarkdownCmd(app *application.App) *cobra.Command {
 		Short:   "export to Markdown",
 		Aliases: []string{"readme", "md"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m := setupMenu(app, " export to Markdown ")
+			m := setupMenu(app, " export to Markdown ", app.Logger().With("op", "export-markdown"))
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 				r, err := d.Repository()
 				if err != nil {
@@ -141,7 +142,7 @@ func newExportYAMLCmd(app *application.App) *cobra.Command {
 		Aliases: []string{"yml"},
 		Hidden:  true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m := setupMenu(app, " export to YAML ")
+			m := setupMenu(app, " export to YAML ", app.Logger().With("op", "export-yaml"))
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 				return port.WriteYAML(os.Stdout, bs)
 			})
@@ -149,7 +150,7 @@ func newExportYAMLCmd(app *application.App) *cobra.Command {
 	}
 }
 
-func setupMenu(app *application.App, label string) *menu.Menu[*bookmark.Bookmark] {
+func setupMenu(app *application.App, label string, l *slog.Logger) *menu.Menu[*bookmark.Bookmark] {
 	fm := app.Formatter()
 	p := fm.Menu.Placeholder()
 
@@ -168,6 +169,7 @@ func setupMenu(app *application.App, label string) *menu.Menu[*bookmark.Bookmark
 	return picker.NewWithFormatter(
 		app,
 		fm,
+		menu.WithLogger(l),
 		menu.WithMultiSelection(),
 		menu.WithPreviewCmd(picker.PreviewCmd(app.Command(), app.DBBaseName(), p.Single())),
 		menu.WithPreviewWindow(picker.PreviewWindowArg(app.Menu.Preview)),
@@ -198,8 +200,8 @@ func flagsMarkdown(c *cobra.Command, app *application.App) {
 	_ = f.MarkHidden("type")
 
 	c.PreRunE = command.ChainHooks(
-		command.HookValidateFlags(&app.Flags.Summary, bookio.SupportedSummary),
-		command.HookValidateFlags(&app.Flags.Glyphs, bookio.SupportedGlyphs),
-		command.HookValidateFlags(&app.Flags.Type, bookio.SupportedTypes),
+		command.HookFlagValidation("summary", bookio.SupportedSummary),
+		command.HookFlagValidation("glyphs", bookio.SupportedGlyphs),
+		command.HookFlagValidation("type", bookio.SupportedTypes),
 	)
 }

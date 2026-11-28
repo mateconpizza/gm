@@ -1,11 +1,17 @@
 package application
 
-import "github.com/mateconpizza/gm/internal/ui/formatter"
+import (
+	"fmt"
+
+	"github.com/mateconpizza/gm/internal/ui/formatter"
+	"github.com/mateconpizza/gm/internal/ui/frame"
+)
 
 type UI struct {
 	Format    string              `json:"format"                  yaml:"format"`
 	GlyphMode formatter.GlyphMode `json:"glyphs"                  yaml:"glyphs"`
 	Custom    *formatter.Glyphs   `json:"custom_glyphs,omitempty" yaml:"custom_glyphs,omitempty"`
+	Border    frame.Border        `json:"border"                  yaml:"border"`
 
 	formatter formatter.Formatter
 	glyphs    *formatter.Glyphs
@@ -16,6 +22,7 @@ func NewUI() *UI {
 	return &UI{
 		Format:    OutputFormat,
 		GlyphMode: formatter.GlyphDefault,
+		Border:    frame.BorderDefault,
 		formatter: fm,
 		glyphs:    formatter.NewGlyphs(formatter.GlyphDefault, nil),
 	}
@@ -31,12 +38,12 @@ func (u *UI) WithGlyphs(g *formatter.Glyphs) *UI {
 	return u
 }
 
-func loadGlyphs(app *App) error {
+func LoadGlyphs(app *App) error {
 	if err := app.UI.GlyphMode.Valid(); err != nil {
-		return err
+		return fmt.Errorf("%w: %q", err, app.UI.GlyphMode)
 	}
 
-	app.WithGlyphs(
+	app.SetGlyphs(
 		formatter.NewGlyphs(
 			app.UI.GlyphMode,
 			app.UI.Custom,

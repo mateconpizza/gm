@@ -263,7 +263,7 @@ func (wm *WaybackMachine) Snapshots(ctx context.Context, urlStr string) ([]Snaps
 
 // SaveSnapshot requests the Wayback Machine to archive a URL (create new snapshot).
 func (wm *WaybackMachine) SaveSnapshot(ctx context.Context, urlStr string) (string, error) {
-	log := wm.logger.With("fn", "save-snapshot", "url", urlStr)
+	log := wm.logger.With("op", "save-snapshot", "url", urlStr)
 
 	log.Debug("requesting snapshot")
 

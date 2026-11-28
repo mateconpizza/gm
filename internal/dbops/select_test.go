@@ -46,7 +46,7 @@ func TestSelector_Select(t *testing.T) {
 				tempDir := t.TempDir()
 				newTestFile(t, tempDir, "data1.db")
 				targetPath := newTestFile(t, tempDir, "data2.db")
-				app := testutil.NewApp(t).WithHomePath(tempDir)
+				app := testutil.NewApp(t, application.WithHomePath(tempDir))
 
 				r := testutil.NewMenuRunner().
 					WithRetCode(0).
@@ -77,8 +77,7 @@ func TestSelector_Select(t *testing.T) {
 				newTestFile(t, tempDir, "data.txt")
 				newTestFile(t, tempDir, "notes.md")
 
-				app := testutil.NewApp(t).
-					WithHomePath(tempDir)
+				app := testutil.NewApp(t)
 
 				return NewSelector(app, app.Path.Home())
 			},
@@ -89,12 +88,11 @@ func TestSelector_Select(t *testing.T) {
 			name: "boundary_all_items_excluded",
 			setup: func(t *testing.T) *Selector {
 				t.Helper()
-				dir := t.TempDir()
+				tempDir := t.TempDir()
 
-				skip1 := newTestFile(t, dir, "skip1.db")
-				skip2 := newTestFile(t, dir, "skip2.db")
-				app := testutil.NewApp(t).
-					WithHomePath(dir)
+				skip1 := newTestFile(t, tempDir, "skip1.db")
+				skip2 := newTestFile(t, tempDir, "skip2.db")
+				app := testutil.NewApp(t)
 
 				r := testutil.NewMenuRunner().
 					WithRetCode(0).
@@ -116,8 +114,7 @@ func TestSelector_Select(t *testing.T) {
 				tempDir := t.TempDir()
 				newTestFile(t, tempDir, "match.db")
 				newTestFile(t, tempDir, "other.db")
-				app := testutil.NewApp(t).
-					WithHomePath(tempDir)
+				app := testutil.NewApp(t)
 
 				r := testutil.NewMenuRunner().
 					WithRetCode(0).
@@ -136,7 +133,7 @@ func TestSelector_Select(t *testing.T) {
 				t.Helper()
 				tempDir := t.TempDir()
 				newTestFile(t, tempDir, "data.db")
-				app := testutil.NewApp(t).WithHomePath(tempDir)
+				app := testutil.NewApp(t, application.WithHomePath(tempDir))
 
 				r := testutil.NewMenuRunner().
 					WithRetCode(130)

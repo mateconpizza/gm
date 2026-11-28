@@ -32,7 +32,7 @@ func setupFrame(t *testing.T, opts []OptFn) *Frame {
 func TestFrame_String_ColorHandling(t *testing.T) {
 	t.Run("color disabled excludes ANSI codes", func(t *testing.T) {
 		mockColor := fmt.Sprint
-		f := setupFrame(t, []OptFn{WithColorBorder(mockColor)})
+		f := setupFrame(t, []OptFn{WithColor(mockColor)})
 		output := f.String()
 
 		if output == "" {
@@ -46,7 +46,7 @@ func TestFrame_String_ColorHandling(t *testing.T) {
 
 	t.Run("color enabled includes ANSI codes", func(t *testing.T) {
 		mockColor := func(a ...any) string { return "\x1b[38;5;208m %s" }
-		f := setupFrame(t, []OptFn{WithColorBorder(mockColor)})
+		f := setupFrame(t, []OptFn{WithColor(mockColor)})
 		output := f.String()
 
 		if !containsANSICodes(t, output) {
@@ -82,7 +82,7 @@ create mode 100644 somerepo/atlassian.com/wxMO5eY45hTo.json`
 
 	for range 100 {
 		var buf bytes.Buffer
-		f := New(WithColorBorder(fmt.Sprint), WithWriter(&buf))
+		f := New(WithColor(fmt.Sprint), WithWriter(&buf))
 		f.Reset()
 
 		for _, l := range lines {

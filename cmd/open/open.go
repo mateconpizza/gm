@@ -32,9 +32,12 @@ func NewCmd(app *application.App) *cobra.Command {
 				WithDBName(app.DBBaseName()).
 				WithPlaceholder(p.Multi())
 
+			log := app.Logger().With("op", "open-bookmark")
+
 			m := picker.NewWithFormatter(
 				app,
 				fm,
+				menu.WithLogger(log),
 				menu.WithMultiSelection(),
 				menu.WithHeaderKeymaps(),
 				menu.WithHeader("select record/s"),

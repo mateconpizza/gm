@@ -43,6 +43,9 @@ func NewMainMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 
 	opts = append(
 		opts,
+		// logger
+		menu.WithLogger(app.Logger().With("op", "select-bookmarks")),
+
 		menu.WithMultiSelection(),
 		menu.WithKeybinds(builtinKeymaps...),
 

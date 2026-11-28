@@ -632,7 +632,7 @@ func NotesFunc(c Console, b *bookmark.Bookmark) string {
 
 	f := frame.New(
 		frame.WithWriter(c.Writer()),
-		frame.WithBorders(frame.NewBorders("", "", "", "")),
+		frame.WithBorder(frame.NoBorder),
 	)
 
 	g := c.Glyphs()

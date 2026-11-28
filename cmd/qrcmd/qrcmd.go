@@ -2,6 +2,7 @@ package qrcmd
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -29,7 +30,7 @@ func NewCmd(app *application.App) *cobra.Command {
   $ {cmd} qr text "https://golang.org" --output go.png
   $ {cmd} qr text "https://golang.org"`),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return command.Execute(cmd.Context(), args, setupMenu(app), handler.QR)
+			return command.Execute(cmd.Context(), args, setupMenu(app, app.Logger().With("op", "qr-bookmarks")), handler.QR)
 		},
 	}
 
@@ -54,7 +55,7 @@ func newOpenCmd(app *application.App) *cobra.Command {
   $ {cmd} qr open --tag devops
   $ {cmd} qr open "api" --force`),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return command.Execute(cmd.Context(), args, setupMenu(app), handler.QROpen)
+			return command.Execute(cmd.Context(), args, setupMenu(app, app.Logger().With("op", "qr-open")), handler.QROpen)
 		},
 	}
 
@@ -103,7 +104,7 @@ func newGenQR(app *application.App) *cobra.Command {
 	return c
 }
 
-func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
+func setupMenu(app *application.App, l *slog.Logger) *menu.Menu[*bookmark.Bookmark] {
 	fm := app.Formatter()
 	p := fm.Menu.Placeholder()
 
@@ -116,6 +117,7 @@ func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 
 	return picker.NewWithFormatter(
 		app, fm,
+		menu.WithLogger(l),
 		menu.WithMultiSelection(),
 		menu.WithPreviewCmd(picker.PreviewCmd(app.Command(), app.DBBaseName(), "qr", p.Single())),
 		menu.WithPreviewWindow("right,40%"),

@@ -35,27 +35,29 @@ commands:
 {{- if hasFlags .}}
 
 flags:
-{{.LocalFlags.FlagUsages | trimTrailingWhitespaces}}
+{{flagUsages .LocalFlags | trimTrailingWhitespaces}}
 {{- end}}
 {{- if .HasAvailableInheritedFlags}}
 
 global:
-{{.InheritedFlags.FlagUsages | trimTrailingWhitespaces}}
+{{flagUsages .InheritedFlags | trimTrailingWhitespaces}}
 {{- end}}
 `
 
-func FlagOutput(c *cobra.Command, app *application.App, def string, supportedOutput []string) {
-	c.Flags().StringVarP(&app.Flags.Output, "output", "o", def, wrapAtWidth(supportedOutput, 60))
+func FlagOutput(c *cobra.Command, app *application.App, def string, supported []string) {
+	c.Flags().StringVarP(&app.Flags.Output, "output", "o", def, wrapAtWidth(supported, 60))
 	FlagCompletion(c, "output", func(cmd *cobra.Command) ([]string, error) {
-		return supportedOutput, nil
+		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("output", supported))
 }
 
-func FlagFields(c *cobra.Command, app *application.App, fields []string) {
-	c.Flags().StringVarP(&app.Flags.Field, "fields", "f", "", wrapAtWidth(fields, 60))
+func FlagFields(c *cobra.Command, app *application.App, supported []string) {
+	c.Flags().StringVarP(&app.Flags.Field, "fields", "f", "", wrapAtWidth(supported, 60))
 	FlagCompletion(c, "fields", func(cmd *cobra.Command) ([]string, error) {
-		return fields, nil
+		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("fields", supported))
 }
 
 func FlagDBRequired(c *cobra.Command, app *application.App) {
@@ -91,27 +93,29 @@ func FlagsFormat(c *cobra.Command, app *application.App, supported []string) {
 	FlagCompletion(c, "format", func(cmd *cobra.Command) ([]string, error) {
 		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("format", supported))
 }
 
 func FlagMenu(c *cobra.Command, app *application.App) {
 	c.Flags().BoolVarP(&app.Flags.Menu, "menu", "m", false, "select interactively")
 }
 
-func FlagSort(c *cobra.Command, app *application.App, sortSupported []string) {
-	c.Flags().StringVarP(&app.Flags.Sort, "sort", "s", "", wrapAtWidth(sortSupported, 120))
+func FlagSort(c *cobra.Command, app *application.App, supported []string) {
+	c.Flags().StringVarP(&app.Flags.Sort, "sort", "s", "", wrapAtWidth(supported, 70))
 	FlagCompletion(c, "sort", func(cmd *cobra.Command) ([]string, error) {
-		return sortSupported, nil
+		return supported, nil
 	})
 }
 
-func FlagFilter(c *cobra.Command, app *application.App, filterSupported []string) {
-	c.PersistentFlags().StringVarP(&app.Flags.Filter, "filter", "F", "", wrapAtWidth(filterSupported, 120))
+func FlagFilter(c *cobra.Command, app *application.App, supported []string) {
+	c.PersistentFlags().StringVarP(&app.Flags.Filter, "filter", "F", "", wrapAtWidth(supported, 120))
 	FlagCompletion(c, "filter", func(cmd *cobra.Command) ([]string, error) {
-		return filterSupported, nil
+		return supported, nil
 	})
+	PrependHookE(c, HookFlagValidation("filter", supported))
 }
 
-func HasFlags(c *cobra.Command) bool {
+func TemplateHasFlags(c *cobra.Command) bool {
 	hasVisible := false
 	c.LocalFlags().VisitAll(func(f *pflag.Flag) {
 		if !f.Hidden {
@@ -119,6 +123,50 @@ func HasFlags(c *cobra.Command) bool {
 		}
 	})
 	return hasVisible
+}
+
+const (
+	boolHint = "[=true|false]"
+	flagGap  = 4
+)
+
+// TemplateFlagUsages is fs.TemplateFlagUsages() without the bool hint, re-aligned.
+func TemplateFlagUsages(fs *pflag.FlagSet) string {
+	// FIX: https://github.com/spf13/pflag/issues/454
+	lines := strings.Split(
+		strings.ReplaceAll(fs.FlagUsages(), boolHint, ""),
+		"\n",
+	)
+
+	var oldCol, newCol int
+
+	// find the original and adjusted description columns.
+	for _, line := range lines {
+		end, start, ok := splitFlagLine(line)
+		if !ok {
+			continue
+		}
+
+		oldCol = start
+		newCol = max(newCol, end+flagGap)
+	}
+
+	// re-align descriptions and wrapped lines.
+	for i, line := range lines {
+		end, start, ok := splitFlagLine(line)
+		switch {
+		case ok:
+			lines[i] = line[:end] +
+				strings.Repeat(" ", newCol-end) +
+				line[start:]
+
+		case strings.TrimSpace(line) != "" &&
+			len(line)-len(strings.TrimLeft(line, " ")) == oldCol:
+			lines[i] = strings.Repeat(" ", newCol) + strings.TrimLeft(line, " ")
+		}
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 func HideFlag(c *cobra.Command, names ...string) {
@@ -196,11 +244,11 @@ func tagFetcher(app *application.App) FlagItemsFetcher {
 	}
 }
 
-func wrapAtWidth(supported []string, w int) string { return wrapFields(supported, ", ", w) }
+func wrapAtWidth(supported []string, w int) string { return WrapFields(supported, ", ", w) }
 
-// wrapFields formats fields into lines no longer than maxLen,
+// WrapFields formats fields into lines no longer than maxLen,
 // joining fields with sep and inserting newlines when needed.
-func wrapFields(fields []string, sep string, maxLen int) string {
+func WrapFields(fields []string, sep string, maxLen int) string {
 	var sb strings.Builder
 	line := ""
 
@@ -221,4 +269,24 @@ func wrapFields(fields []string, sep string, maxLen int) string {
 
 	sb.WriteString(line)
 	return sb.String()
+}
+
+// splitFlagLine finds, in a pflag help line, where the flag part ends and
+// where the description starts. pflag separates them with at least 3 spaces.
+func splitFlagLine(l string) (end, start int, ok bool) {
+	trimmed := strings.TrimLeft(l, " ")
+	lead := len(l) - len(trimmed)
+	if lead > 6 || !strings.HasPrefix(trimmed, "-") {
+		return 0, 0, false
+	}
+
+	i := strings.Index(trimmed, "   ")
+	if i < 0 {
+		return 0, 0, false
+	}
+
+	end = lead + i
+	start = len(l) - len(strings.TrimLeft(l[end:], " "))
+
+	return end, start, true
 }

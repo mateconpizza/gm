@@ -70,22 +70,23 @@ func NewConsole(opts ...Option) *Console {
 }
 
 func NewDefaultConsole(app *application.App, fn func(error)) *Console {
-	force := app.Flags.Yes ||
-		app.Flags.Force ||
-		terminal.StdinPiped() ||
-		terminal.StderrPiped()
+	color := app.Flags.Color
+	logger := app.Logger().With("cmp", "console")
 
 	g := app.Glyphs()
-	color := app.Flags.Color
 	c := NewConsole(
 		WithColor(color),
-		WithDefaultTerminal(color, force, fn),
+		WithDefaultTerminal(app, fn),
 		WithGlyphs(g),
+		WithWriter(app.Writer()),
 	)
 
 	p := c.Palette()
 	frameOpts := []frame.OptFn{
-		frame.WithColorBorder(p.Gray.Sprint),
+		frame.WithColor(p.Dim.Sprint),
+	}
+	if b, ok := frame.Lookup(app.UI.Border); ok {
+		frameOpts = append(frameOpts, frame.WithFrameBorder(b))
 	}
 
 	if color {
@@ -101,6 +102,11 @@ func NewDefaultConsole(app *application.App, fn func(error)) *Console {
 		)
 	}
 	c.frame = frame.New(frameOpts...)
+
+	logger.Debug("console initialized",
+		"color", color,
+		"border", app.UI.Border,
+	)
 
 	return c
 }
@@ -133,11 +139,17 @@ func (c *Console) Width() int                                { return c.Term().W
 func (c *Console) Height() int                               { return c.Term().Height() }
 func (c *Console) Print(ctx context.Context, s string) error { return c.Term().Print(ctx, s) }
 
-func WithDefaultTerminal(color, force bool, f func(error)) Option {
-	p := ansi.NewPalette(color)
+func WithDefaultTerminal(app *application.App, fn func(error)) Option {
+	force := app.Flags.Yes ||
+		app.Flags.Force ||
+		terminal.StdinPiped() ||
+		terminal.StderrPiped()
+
+	p := ansi.NewPalette(app.Flags.Color)
 
 	return WithTerminal(terminal.New(
-		terminal.WithInterruptFn(f),
+		terminal.WithWriter(app.Writer()),
+		terminal.WithInterruptFn(fn),
 		terminal.WithForce(force),
 		terminal.WithCancelationError(application.ErrActionAborted),
 		terminal.WithColorizer(&terminal.Colorizer{
@@ -145,8 +157,8 @@ func WithDefaultTerminal(color, force bool, f func(error)) Option {
 			Success:  func(s string) string { return p.BrightGreen.Sprint(s) },
 			Selected: func(s string) string { return p.BrightYellow.Sprint(s) },
 			Error:    func(s string) string { return p.BrightRed.Sprint(s) },
-			Hotkey:   func(s string) string { return p.Orange.With(p.Bold).Sprint(s) },
-			Enabled:  color,
+			Hotkey:   func(s string) string { return p.Red.With(p.Bold).Sprint(s) },
+			Enabled:  p.Enabled(),
 		}),
 	))
 }

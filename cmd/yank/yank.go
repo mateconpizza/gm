@@ -52,6 +52,7 @@ func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 	return picker.NewWithFormatter(
 		app,
 		fm,
+		menu.WithLogger(app.Logger().With("op", "yank-bookmarks")),
 		menu.WithMultiSelection(),
 		menu.WithHeader("select record/s"),
 		menu.WithHeaderLabel(" yank URL "),
