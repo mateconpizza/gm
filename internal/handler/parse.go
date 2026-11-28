@@ -66,6 +66,7 @@ type console interface {
 
 	Confirm(ctx context.Context, q, def string) bool
 	SuccessMesg(a ...any) string
+	Print(ctx context.Context, s string) error
 }
 
 type bookmarkTemp struct {
@@ -114,7 +115,7 @@ func parseNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark, a
 		return err
 	}
 
-	log := app.Logger().With("fn", "parse-new-bookmark")
+	log := app.Logger().With("stage", "new-bookmark")
 
 	title := app.Flags.Title
 	tags := app.Flags.TagsStr
@@ -132,6 +133,8 @@ func parseNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark, a
 	if err != nil {
 		return err
 	}
+	r.SetLogger(log)
+
 	if bm, exists := r.Has(ctx, newURL); exists {
 		log.Warn("bookmark already exists", "existing_id", bm.ID)
 		return fmt.Errorf("%w with id=%d", bookmark.ErrBookmarkDuplicate, bm.ID)
@@ -197,7 +200,7 @@ func readURLFromClipboard(ctx context.Context, c console) string {
 
 // newURLFromArgs parse URL from args.
 func newURLFromArgs(ctx context.Context, c console, args []string, ti takeInput, cr clipboardReader, log *slog.Logger) (string, error) {
-	log = log.With("fn", "new-url-from-args")
+	log = log.With("stage", "new-url-from-args")
 
 	f, p := c.Frame(), c.Palette()
 
@@ -242,7 +245,7 @@ func newURLFromArgs(ctx context.Context, c console, args []string, ti takeInput,
 }
 
 func tagsFromArgs(ctx context.Context, d *deps.Deps, t tagTerminal, sc metadataScraper, b *bookmarkTemp, log *slog.Logger) error {
-	log = log.With("fn", "tags-from-args")
+	log = log.With("stage", "tags-from-args")
 
 	c := d.Console()
 	f, p := c.Frame(), c.Palette()
@@ -292,7 +295,7 @@ func tagsFromArgs(ctx context.Context, d *deps.Deps, t tagTerminal, sc metadataS
 
 // fetchTitleAndDesc fetch and display title and description.
 func fetchTitleAndDesc(ctx context.Context, c console, sc metadataScraper, b *bookmarkTemp, log *slog.Logger) {
-	log = log.With("fn", "fetch-title-and-desc")
+	log = log.With("stage", "fetch-title-and-desc")
 
 	f, p := c.Frame(), c.Palette()
 	const indentation int = 10
@@ -386,7 +389,7 @@ func saveNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark) er
 		return err
 	}
 
-	log := app.Logger().With("fn", "save-new-bookmark", "url", b.URL)
+	log := app.Logger().With("stage", "save-new-bookmark", "url", b.URL)
 
 	if app.Flags.Force {
 		log.Debug("force flag enabled, inserting bookmark directly")
@@ -430,7 +433,7 @@ func saveNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark) er
 
 // insertAndAddBookmark inserts a bookmark and applies git add.
 func insertAndAddBookmark(ctx context.Context, r bookmarkStore, app *application.App, b *bookmark.Bookmark) error {
-	log := app.Logger().With("fn", "insert-and-add-bookmark", "url", b.URL)
+	log := app.Logger().With("stage", "insert-and-add-bookmark", "url", b.URL)
 
 	newID, err := r.InsertOne(ctx, b)
 	if err != nil {
@@ -485,12 +488,12 @@ func newTagResolver(r tagStore, sc metadataScraper, t tagTerminal, log *slog.Log
 		store:   r,
 		scraper: sc,
 		term:    t,
-		logger:  log,
+		logger:  log.With("cmp", "tag-resolver"),
 	}
 }
 
 func (tr *tagResolver) resolve(ctx context.Context, force bool, initial, glyph string) (string, error) {
-	log := tr.logger.With("fn", "tag-resolver")
+	log := tr.log().With("stage", "resolve")
 
 	if initial != "" {
 		log.Debug("using provided tags")
@@ -531,4 +534,11 @@ func (tr *tagResolver) resolve(ctx context.Context, force bool, initial, glyph s
 	log.Debug("tags selected")
 
 	return bookmark.ParseTags(selected), nil
+}
+
+func (tr *tagResolver) log() *slog.Logger {
+	if tr.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return tr.logger
 }

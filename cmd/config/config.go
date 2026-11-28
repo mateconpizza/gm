@@ -23,10 +23,14 @@ import (
 
 func NewCmd(app *application.App) *cobra.Command {
 	c := &cobra.Command{
-		Use:         "config",
-		Aliases:     []string{"cfg", "conf"},
-		Short:       "configuration",
-		Annotations: command.SkipFormatter,
+		Use:     "config",
+		Aliases: []string{"cfg", "conf"},
+		Short:   "configuration file",
+		Annotations: command.ChainAnnotations(
+			command.SkipFormatter,
+			command.SkipDBCheck,
+			command.SkipGitCheck,
+		),
 		Example: app.Example(`  $ {cmd} config create
   $ {cmd} config create --force
   $ {cmd} config edit

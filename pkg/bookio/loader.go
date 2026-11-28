@@ -47,7 +47,7 @@ func (f *FileLoader) WithLogger(l *slog.Logger) *FileLoader {
 
 // Load loads a bookmark asynchronously from the given path.
 func (f *FileLoader) Load(ctx context.Context, path string) {
-	log := f.logger.With("fn", "load", "path", path)
+	log := f.logger.With("stage", "load", "path", path)
 
 	f.g.Go(func() error {
 		select {
@@ -68,9 +68,6 @@ func (f *FileLoader) Load(ctx context.Context, path string) {
 		}
 
 		f.add(b)
-		count := f.Count(1)
-
-		log.Debug("bookmark loaded", "count", count)
 
 		return nil
 	})
@@ -78,7 +75,7 @@ func (f *FileLoader) Load(ctx context.Context, path string) {
 
 // Results waits for all loads to complete and returns the results.
 func (f *FileLoader) Results() ([]*bookmark.Bookmark, error) {
-	log := f.logger.With("fn", "results")
+	log := f.logger.With("stage", "results")
 
 	if err := f.g.Wait(); err != nil {
 		log.Debug("bookmark loading stopped",

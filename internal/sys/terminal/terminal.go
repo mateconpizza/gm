@@ -20,13 +20,6 @@ var (
 	ErrIncorrectAttempts = errors.New("incorrect attempts")
 )
 
-// force is a flag to force the terminal to run in non-interactive mode.
-// var force bool = false
-
-// func NonInteractiveMode(b bool) {
-// 	force = b
-// }
-
 type loadSizeFunc func() (width int, height int, err error)
 
 type TermSizeOptions struct {
@@ -109,6 +102,11 @@ func NoColorEnv() bool {
 	slog.Debug("Environment", slog.String("NO_COLOR", c))
 	return c != ""
 }
+
+func MaxWidth() int { return NewSize().MaxWidth() }
+func Width() int    { return NewSize().Width() }
+func MinWidth() int { return NewSize().MinWidth() }
+func Height() int   { return NewSize().Height() }
 
 // clearTerminal clears the terminal.
 func clearTerminal(w io.Writer) {

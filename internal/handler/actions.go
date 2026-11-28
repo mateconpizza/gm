@@ -60,7 +60,7 @@ func Open(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 		return err
 	}
 
-	log := app.Logger().With("op", "open", "count", n)
+	log := app.Logger().With("stage", "open", "count", n)
 	log.Debug("starting", "force", app.Flags.Force)
 
 	if err := d.Console().ConfirmLimit(ctx, n, maxGoroutines, s, app.Flags.Force); err != nil {
@@ -179,7 +179,7 @@ func HTTPStatusCheck(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark)
 		return err
 	}
 
-	log := app.Logger().With("op", "status.check", "count", len(bs))
+	log := app.Logger().With("op", "http-status-check", "count", len(bs))
 	log.Debug("starting", "force", app.Flags.Force)
 
 	c, p := d.Console(), d.Console().Palette()
@@ -402,7 +402,7 @@ func RemoveRepos(ctx context.Context, d *deps.Deps) error {
 
 		log.Debug("removing database", "index", i+1, "total", total)
 
-		if err := removeOneDB(ctx, c, gm, item, log); err != nil {
+		if err := removeOneDB(ctx, c, gm, item, log, app.Git.Enabled); err != nil {
 			log.Debug("database removal stopped",
 				"done", i,
 				"total", total,
@@ -428,14 +428,23 @@ func DropRepo(ctx context.Context, d *deps.Deps) error {
 	}
 	defer r.Close()
 
+	log := app.Logger().With("op", "drop-repo")
+	r.SetLogger(log)
+
 	if err := dbops.Drop(ctx, d); err != nil {
 		return err
+	}
+	log.Info("database dropped")
+
+	if !app.Git.Enabled {
+		return nil
 	}
 
 	gm, err := app.Git.Manager()
 	if err != nil {
 		return err
 	}
+
 	ops := gitops.NewRepoOps(app.Session(), gitops.WithRepoOpsLogger(app.Logger()))
 	gr := gm.NewRepo(r.Name(), ops.Remover())
 	gitops.RegisterHooks(r, app, gm, gr)
@@ -532,9 +541,9 @@ func gitTrackedMarker(g *formatter.Glyphs, f isTracked) func(string) string {
 	}
 }
 
-func removeOneDB(ctx context.Context, c console, gm *git.Mgr, dbPath string, log *slog.Logger) error {
+func removeOneDB(ctx context.Context, c console, gm *git.Mgr, dbPath string, log *slog.Logger, gitEnabled bool) error {
 	name := files.StripExts(filepath.Base(dbPath))
-	log = log.With("fn", "remove-one-db", "db", name)
+	log = log.With("stage", "remove-one-db", "db", name)
 
 	p := c.Palette()
 	if !c.Confirm(ctx, p.BrightRed.Wrap("remove", p.Bold)+" "+name+"?", "n") {
@@ -551,7 +560,7 @@ func removeOneDB(ctx context.Context, c console, gm *git.Mgr, dbPath string, log
 	result.WriteString("removed ")
 	fmt.Fprintf(&result, "%q", name)
 
-	if gm.IsTracked(name) {
+	if gm.IsTracked(name) && gitEnabled {
 		log.Debug("database was tracked in git, untracking")
 		result.WriteString(" and untracked")
 		gr := gitops.NewRepo(gm, name, session.New().WithLogger(log), p.Enabled())
@@ -650,7 +659,7 @@ func processMetadataUpdate(ctx context.Context, d *deps.Deps, b *bookmark.Bookma
 		return err
 	}
 
-	log := app.Logger().With("fn", "process-metadata-update", "id", b.ID)
+	log := app.Logger().With("stage", "process-metadata-update", "id", b.ID)
 
 	c := d.Console()
 	updated, err := updateBookmarkData(ctx, c.Palette(), b)
@@ -792,7 +801,7 @@ func saveStatusUpdates(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmar
 		return err
 	}
 
-	log := app.Logger().With("op", "status.save", "repo", r.BaseName(), "count", len(bs))
+	log := app.Logger().With("stage", "status-save", "repo", r.BaseName(), "count", len(bs))
 
 	gm, err := app.Git.Manager()
 	if err != nil {

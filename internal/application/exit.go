@@ -33,7 +33,7 @@ const (
 
 // Exit logs the error and exits the program.
 func Exit(err error, l *slog.Logger) {
-	log := l.With("fn", "exit")
+	log := l.With("op", "exit")
 
 	log.Debug("running cleanup")
 	cleanup.Run()

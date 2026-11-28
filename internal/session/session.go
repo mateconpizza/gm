@@ -110,7 +110,7 @@ func (s *Session) WithLogger(l *slog.Logger) *Session {
 // NewCipher returns the appropriate NewCipher implementation based on the encryption
 // type.
 func (s *Session) NewCipher(ctx context.Context, root, repo string, e enc.Encryption) (enc.Cipher, error) {
-	log := s.logger.With("fn", "new-cipher", "repo", repo, "root", root)
+	log := s.logger.With("stage", "new-cipher", "repo", repo, "root", root)
 	log.Debug("creating cipher", "encryption", e)
 
 	switch e {
@@ -131,7 +131,7 @@ func (s *Session) NewCipher(ctx context.Context, root, repo string, e enc.Encryp
 }
 
 func (s *Session) passphraseAndValidate(ctx context.Context, root, repo string) (string, error) {
-	log := s.logger.With("fn", "passphrase-validate", "repo", repo)
+	log := s.logger.With("stage", "passphrase-validate", "repo", repo)
 
 	p, err := s.passphrase(ctx, repo)
 	if err != nil {
@@ -156,7 +156,7 @@ func (s *Session) passphraseAndValidate(ctx context.Context, root, repo string) 
 }
 
 func (s *Session) passphrase(ctx context.Context, repo string) (string, error) {
-	log := s.logger.With("fn", "passphrase", "repo", repo)
+	log := s.logger.With("stage", "passphrase", "repo", repo)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()

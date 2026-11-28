@@ -111,6 +111,7 @@ func New(opts ...Option) *App {
 	for _, opt := range opts {
 		opt(app)
 	}
+	app.logger = app.logger.With("cmp", "app")
 	return app
 }
 
@@ -177,7 +178,7 @@ func (app *App) Setup() error {
 
 // LoadConfig loads the user configurations file.
 func (app *App) LoadConfig() error {
-	log := app.Logger().With("fn", "load-config")
+	log := app.Logger().With("op", "load-config")
 
 	err := getConfig(app.Path.ConfigFile(), app)
 	if err != nil &&
@@ -202,7 +203,7 @@ func (app *App) LoadConfig() error {
 }
 
 func (app *App) WriteConfig(force bool) error {
-	log := app.Logger().With("fn", "write-config", "force", force)
+	log := app.Logger().With("op", "write-config", "force", force)
 
 	app.DBName = app.DBBaseName()
 
@@ -289,6 +290,8 @@ func (app *App) PrettyVersion() string {
 
 // SetDatabase sets the database name and path.
 func (app *App) SetDatabase(name string) error {
+	log := app.Logger().With("stage", "set-database")
+
 	name = filepath.Clean(name)
 	app.DBName = files.StripExts(name)
 	if app.DBName == "" {
@@ -301,7 +304,7 @@ func (app *App) SetDatabase(name string) error {
 		return ErrDatabasePathNotSet
 	}
 	app.Path.Database = filepath.Join(app.Path.Data, app.DBName)
-	app.Logger().Debug("database set", "op", "set-database", "db", app.DBName)
+	log.Debug("database set", "db", app.DBName)
 
 	return nil
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/deps"
 	"github.com/mateconpizza/gm/internal/gitops"
 	"github.com/mateconpizza/gm/pkg/bookmark"
@@ -26,7 +27,7 @@ func Data(ctx context.Context, d *deps.Deps, args []string) ([]*bookmark.Bookmar
 		return nil, err
 	}
 
-	log := app.Logger().With("fn", "data", "args", args)
+	log := app.Logger().With("op", "fetch-data", "args", args)
 	log.Debug("fetching bookmarks")
 
 	bs, err := fetchBookmarks(ctx, d, log, args)
@@ -89,7 +90,7 @@ func fetchBookmarks(ctx context.Context, d *deps.Deps, log *slog.Logger, args []
 
 // getByIDs retrieves records from the database based on IDs.
 func getByIDs(ctx context.Context, d *deps.Deps, log *slog.Logger, args []string) ([]*bookmark.Bookmark, error) {
-	log = log.With("fn", "get-by-ids")
+	log = log.With("stage", "get-by-ids")
 
 	ids, err := extractIDsFrom(args)
 	if len(ids) == 0 {
@@ -125,7 +126,7 @@ func getByIDs(ctx context.Context, d *deps.Deps, log *slog.Logger, args []string
 
 // getByQuery executes a search query on the given repository.
 func getByQuery(ctx context.Context, d *deps.Deps, log *slog.Logger, args []string) ([]*bookmark.Bookmark, error) {
-	log = log.With("fn", "get-by-query")
+	log = log.With("stage", "get-by-query")
 
 	if len(args) == 0 {
 		log.Debug("no args, skipping query")
@@ -329,24 +330,13 @@ func tail(bs []*bookmark.Bookmark, n int) []*bookmark.Bookmark {
 }
 
 // removeRecords removes the records from the database.
-func removeRecords(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
-	r, err := d.Repository()
-	if err != nil {
-		return err
-	}
-	defer r.Close()
-
+func removeRecords(ctx context.Context, r *db.SQLite, app *application.App, c console, bs []*bookmark.Bookmark) error {
 	ids := make([]int, 0, len(bs))
 	for i := range bs {
 		ids = append(ids, bs[i].ID)
 	}
 
 	if err := r.DeleteMany(ctx, ids); err != nil {
-		return err
-	}
-
-	app, err := d.Application(ctx)
-	if err != nil {
 		return err
 	}
 
@@ -363,6 +353,5 @@ func removeRecords(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) e
 		}
 	}
 
-	c := d.Console()
 	return c.Print(ctx, c.SuccessMesg(fmt.Sprintf("%d bookmark/s removed\n", len(bs))))
 }
