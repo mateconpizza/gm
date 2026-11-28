@@ -44,7 +44,7 @@ var tables = []Table{
 
 // Init initializes a new database and creates the required tables.
 func (r *SQLite) Init(ctx context.Context) error {
-	ms, err := LoadMigrations()
+	ms, err := LoadMigrations(r.logger)
 	if err != nil {
 		return err
 	}

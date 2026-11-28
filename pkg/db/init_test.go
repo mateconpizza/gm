@@ -39,9 +39,9 @@ func setupTestDB(t *testing.T) *SQLite {
 		}
 	})
 
-	r := newSQLiteRepository(db, c)
+	r := newSQLiteRepository(db, c, slog.New(slog.DiscardHandler))
 
-	ms, err := LoadMigrations()
+	ms, err := LoadMigrations(r.logger)
 	if err != nil {
 		t.Fatalf("failed to load migrations: %v", err)
 	}
@@ -74,7 +74,7 @@ func setupTestDBNoMigration(t *testing.T) *SQLite {
 		_ = db.Close()
 	})
 
-	return newSQLiteRepository(db, c)
+	return newSQLiteRepository(db, c, slog.New(slog.DiscardHandler))
 }
 
 // teardownthewall closes the database connection.
@@ -132,7 +132,7 @@ func TestInit(t *testing.T) {
 		t.Fatalf("failed to open database: %v", err)
 	}
 
-	r := newSQLiteRepository(db, c)
+	r := newSQLiteRepository(db, c, slog.New(slog.DiscardHandler))
 	if err := r.Init(t.Context()); err != nil {
 		t.Fatalf("failed to initialize repository: %v", err)
 	}

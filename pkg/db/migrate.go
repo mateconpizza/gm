@@ -30,7 +30,7 @@ type Migration struct {
 }
 
 func Migrate(ctx context.Context, r *SQLite, ms []Migration) error {
-	log := r.logger.With("fn", "db-migrate", "db", r.Name())
+	log := r.logger.With("stage", "db-migrate", "db", r.Name())
 
 	ok, err := needsMigration(ctx, r, ms)
 	if err != nil {
@@ -79,8 +79,8 @@ func Migrate(ctx context.Context, r *SQLite, ms []Migration) error {
 	return nil
 }
 
-func LoadMigrations() ([]Migration, error) {
-	return loadMigrations(migrationFS)
+func LoadMigrations(l *slog.Logger) ([]Migration, error) {
+	return loadMigrations(migrationFS, l)
 }
 
 func (r *SQLite) SQLiteVersion(ctx context.Context) (string, error) {
@@ -102,7 +102,7 @@ func (r *SQLite) CurrentSchemaVersion(ctx context.Context) (int, error) {
 		return -1, fmt.Errorf("getting schema version: %w", err)
 	}
 
-	r.logger.Debug("schema version", "op", "db-schema-version", "db", r.Name(), "version", ver)
+	r.logger.Debug("schema version", "stage", "db-schema-version", "db", r.Name(), "version", ver)
 
 	return ver, nil
 }
@@ -125,9 +125,18 @@ func latestMigrationVersion(ms []Migration) int {
 	return ms[len(ms)-1].Version
 }
 
-func loadMigrations(fsys fs.FS) ([]Migration, error) {
+func loadMigrations(fsys fs.FS, l *slog.Logger) ([]Migration, error) {
+	if l == nil {
+		l = slog.New(slog.DiscardHandler)
+	}
+
+	log := l.With("stage", "load-migrations")
+
+	log.Debug("loading migrations")
+
 	entries, err := fs.ReadDir(fsys, "migrations")
 	if err != nil {
+		log.Error("failed to read migrations directory", "error", err)
 		return nil, err
 	}
 
@@ -146,6 +155,10 @@ func loadMigrations(fsys fs.FS) ([]Migration, error) {
 
 		version, migrationName, err := parseMigrationFilename(name)
 		if err != nil {
+			log.Error("failed to parse migration filename",
+				"file", name,
+				"error", err,
+			)
 			return nil, err
 		}
 
@@ -153,6 +166,11 @@ func loadMigrations(fsys fs.FS) ([]Migration, error) {
 
 		content, err := fs.ReadFile(fsys, path)
 		if err != nil {
+			log.Error("failed to read migration file",
+				"file", name,
+				"version", version,
+				"error", err,
+			)
 			return nil, err
 		}
 
@@ -169,10 +187,14 @@ func loadMigrations(fsys fs.FS) ([]Migration, error) {
 	})
 
 	if err := validateMigrations(ms); err != nil {
+		log.Error("migration validation failed",
+			"count", len(ms),
+			"error", err,
+		)
 		return nil, err
 	}
 
-	slog.Debug("loaded migrations", "count", len(ms))
+	log.Debug("migrations loaded", "count", len(ms))
 
 	return ms, nil
 }

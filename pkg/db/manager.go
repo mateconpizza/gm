@@ -66,7 +66,7 @@ func (m *Manager) Lookup(name string) (*SQLite, bool) {
 	m.mu.RUnlock()
 
 	if !ok {
-		l.Debug("connection not tracked", "fn", "get", "name", name)
+		l.Debug("connection not tracked", "stage", "lookup", "name", name)
 	}
 
 	return conn, ok

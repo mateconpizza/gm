@@ -184,6 +184,7 @@ func (s *Selector) Select(ctx context.Context, opts ...menu.Option) ([]string, e
 
 	opts = append(opts, defaultMenuOpts(s)...)
 	opts = append(opts, s.opts...)
+	opts = append(opts, menu.WithLogger(s.log()))
 
 	m := picker.New[string](s.app, opts...)
 	m.SetFormatter(formatItem)
@@ -194,6 +195,13 @@ func (s *Selector) Select(ctx context.Context, opts ...menu.Option) ([]string, e
 	}
 
 	return selected, nil
+}
+
+func (s *Selector) log() *slog.Logger {
+	if s.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return s.logger
 }
 
 func defaultMenuOpts(s *Selector) []menu.Option {

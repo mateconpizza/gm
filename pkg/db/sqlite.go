@@ -15,36 +15,56 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// SQLite implements the Repository interface.
-type SQLite struct {
-	DB        *sqlx.DB `json:"-"`
-	Cfg       *Cfg     `json:"db"`
-	closeOnce sync.Once
-	logger    *slog.Logger
-}
+type (
+	// SQLite implements the Repository interface.
+	SQLite struct {
+		DB        *sqlx.DB `json:"-"`
+		Cfg       *Cfg     `json:"db"`
+		closeOnce sync.Once
+		logger    *slog.Logger
+	}
+
+	options struct {
+		logger *slog.Logger
+	}
+
+	Option func(*options)
+)
 
 // New returns a new SQLiteRepository from an existing database path.
-func New(ctx context.Context, p string) (*SQLite, error) {
+func New(ctx context.Context, p string, opts ...Option) (*SQLite, error) {
 	return newRepository(ctx, p, func(path string) error {
 		if !fileExists(path) {
 			return fmt.Errorf("%w: %q", ErrDBNotFound, filepath.Base(path))
 		}
-
 		return nil
-	})
+	}, opts...)
 }
 
-func (r *SQLite) Name() string     { return r.Cfg.Name }
-func (r *SQLite) BaseName() string { return strings.TrimSuffix(r.Cfg.Name, filepath.Ext(r.Cfg.Name)) }
-func (r *SQLite) Fullpath() string { return r.Cfg.Fullpath() }
-func (r *SQLite) WithLogger(l *slog.Logger) *SQLite {
-	r.logger = l
-	return r
+func (r *SQLite) Name() string             { return r.Cfg.Name }
+func (r *SQLite) BaseName() string         { return strings.TrimSuffix(r.Cfg.Name, filepath.Ext(r.Cfg.Name)) }
+func (r *SQLite) Fullpath() string         { return r.Cfg.Fullpath() }
+func (r *SQLite) SetLogger(l *slog.Logger) { r.logger = l }
+
+func WithLogger(l *slog.Logger) Option {
+	return func(o *options) {
+		if l != nil {
+			o.logger = l
+		}
+	}
+}
+
+func applyOpts(opts []Option) options {
+	o := options{logger: slog.Default()}
+	for _, opt := range opts {
+		opt(&o)
+	}
+	return o
 }
 
 // Close closes the SQLite database connection and logs any errors encountered.
 func (r *SQLite) Close() {
-	log := r.logger.With("fn", "db-close", "name", r.Name())
+	log := r.logger.With("stage", "db-close", "name", r.Name())
 
 	r.closeOnce.Do(func() {
 		log.Debug("closing database")
@@ -59,33 +79,30 @@ func (r *SQLite) Close() {
 }
 
 // newSQLiteRepository returns a new SQLiteRepository.
-func newSQLiteRepository(db *sqlx.DB, cfg *Cfg) *SQLite {
-	return &SQLite{
-		DB:     db,
-		Cfg:    cfg,
-		logger: slog.Default(),
-	}
+func newSQLiteRepository(db *sqlx.DB, cfg *Cfg, l *slog.Logger) *SQLite {
+	return &SQLite{DB: db, Cfg: cfg, logger: l}
 }
 
 // Init initializes a new SQLiteRepository at the provided path.
-func Init(ctx context.Context, p string) (*SQLite, error) {
+func Init(ctx context.Context, p string, opts ...Option) (*SQLite, error) {
 	return newRepository(ctx, p, func(path string) error {
 		if fileExists(path) {
 			return fmt.Errorf("%w: %q", ErrDBExists, path)
 		}
-
 		return nil
-	})
+	}, opts...)
 }
 
 // newRepository returns a new SQLiteRepository from the provided path.
-func newRepository(ctx context.Context, p string, validate func(string) error) (*SQLite, error) {
+func newRepository(ctx context.Context, p string, validate func(string) error, opts ...Option) (*SQLite, error) {
 	if p == "" {
 		return nil, fmt.Errorf("%w: %q", ErrDBNotFound, p)
 	}
 
-	log := slog.Default().With("op", "db-new-repository", "path", p)
-	log.Debug("opening database")
+	o := applyOpts(opts)
+	log := o.logger.With("cmp", "db")
+	openLog := log.With("stage", "open", "path", p)
+	openLog.Debug("opening database")
 
 	if err := validate(p); err != nil {
 		return nil, err
@@ -93,7 +110,7 @@ func newRepository(ctx context.Context, p string, validate func(string) error) (
 
 	c, err := NewSQLiteCfg(p)
 	if err != nil {
-		return nil, fmt.Errorf("%w", err)
+		return nil, fmt.Errorf("create database config: %w", err)
 	}
 
 	db, err := Connect(ctx, p, c)
@@ -101,15 +118,15 @@ func newRepository(ctx context.Context, p string, validate func(string) error) (
 		return nil, fmt.Errorf("opening database %q: %w", c.Name, err)
 	}
 
-	r := newSQLiteRepository(db, c)
+	r := newSQLiteRepository(db, c, log)
 
-	ms, err := LoadMigrations()
+	ms, err := LoadMigrations(r.logger)
 	if err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("loading migrations: %w", err)
 	}
 
-	log.Debug("migrations loaded", "count", len(ms))
+	openLog.Debug("migrations loaded", "count", len(ms))
 
 	if err := Migrate(ctx, r, ms); err != nil {
 		_ = db.Close()
@@ -118,7 +135,7 @@ func newRepository(ctx context.Context, p string, validate func(string) error) (
 
 	manager.Register(c.Name, r)
 
-	log.Debug("database opened", "name", c.Name)
+	openLog.Debug("database opened")
 
 	return r, nil
 }
