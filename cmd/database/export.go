@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"os"
-	"strings"
 
 	menu "github.com/mateconpizza/go-fzf"
 	"github.com/spf13/cobra"
@@ -37,14 +36,13 @@ func newExportCmd(app *application.App) *cobra.Command {
 		newExportMarkdownCmd,
 	}
 
-	for i := range cmds {
-		cmd := cmds[i](app)
-		command.FlagSort(cmd, app, bookmark.SortSupported)
-		command.FlagMenu(cmd, app)
-		command.FlagsFilter(cmd, app)
-		command.FlagOutput(cmd, app, app.Format(), formatter.ValidFormats())
+	for _, newCmd := range cmds {
+		cmd := newCmd(app)
+		commonFlags(cmd, app)
 		c.AddCommand(cmd)
 	}
+
+	command.HideFlag(c, "color", "db", "force", "reverse", "verbose", "yes")
 	return c
 }
 
@@ -55,10 +53,11 @@ func newExportHTMLCmd(app *application.App) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			m := setupMenu(app, " export to HTML ", app.Logger().With("op", "export-html"))
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
-				return bookio.WriteNetscapeHTML(bs, os.Stdout)
+				return bookio.WriteNetscapeHTML(bs, app.Writer())
 			})
 		},
 	}
+	command.HideFlag(c, "force", "yes")
 	return c
 }
 
@@ -77,13 +76,17 @@ func newExportJSONCmd(app *application.App) *cobra.Command {
 			})
 		},
 	}
+	command.HideFlag(c, "force", "yes")
 	return c
 }
 
 func newExportCSVCmd(app *application.App) *cobra.Command {
+	f := append([]string{"all"}, bookmark.Fields()...)
+	opts := command.OptionsOf(f...)
 	c := &cobra.Command{
-		Use:   "csv [id|query]",
-		Short: "export to CSV",
+		Use:     "csv [id|query]",
+		Short:   "export to CSV",
+		PreRunE: command.HookOptValidation("fields", opts),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			m := setupMenu(app, " export to CSV ", app.Logger().With("op", "export-csv"))
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
@@ -91,7 +94,8 @@ func newExportCSVCmd(app *application.App) *cobra.Command {
 			})
 		},
 	}
-	command.FlagFields(c, app, append([]string{"all"}, bookmark.Fields()...))
+	command.FlagFields(c, c.Flags(), app, opts)
+	command.HideFlag(c, "force", "yes")
 	return c
 }
 
@@ -180,28 +184,37 @@ func setupMenu(app *application.App, label string, l *slog.Logger) *menu.Menu[*b
 	)
 }
 
-func flagCompletion(c *cobra.Command, flag string, items []string) {
-	command.FlagCompletion(c, flag, func(cmd *cobra.Command) ([]string, error) {
-		return items, nil
-	})
-}
-
 func flagsMarkdown(c *cobra.Command, app *application.App) {
 	f := c.Flags()
+	fn := func(s []string) string { return command.WrapAtWidth(s, 60) }
 
-	f.StringVar(&app.Flags.Summary, "summary", bookio.DefaultSummary, strings.Join(bookio.SupportedSummary, ", "))
-	flagCompletion(c, "summary", bookio.SupportedSummary)
+	m := command.OptionsOf(bookio.SupportedSummary...)
+	f.StringVarP(&app.Flags.Summary, "summary", "S", bookio.DefaultSummary, fn(m.Names()))
+	command.FlagCompletionNew(c, "summary", m)
 
-	f.StringVar(&app.Flags.Glyphs, "glyphs", bookio.DefaultGlyphs, strings.Join(bookio.SupportedGlyphs, ", "))
-	flagCompletion(c, "glyphs", bookio.SupportedGlyphs)
+	g := command.OptionsOf(bookio.SupportedGlyphs...)
+	f.StringVarP(&app.Flags.Glyphs, "glyphs", "g", bookio.DefaultGlyphs, fn(g.Names()))
+	command.FlagCompletionNew(c, "glyphs", g)
 
+	t := command.OptionsOf(bookio.SupportedTypes...)
 	f.StringVar(&app.Flags.Type, "type", bookio.DefaultType, "")
-	flagCompletion(c, "type", bookio.SupportedTypes)
+	command.FlagCompletionNew(c, "type", t)
 	_ = f.MarkHidden("type")
 
+	command.HideFlag(c, "force", "yes")
+
 	c.PreRunE = command.ChainHooks(
-		command.HookFlagValidation("summary", bookio.SupportedSummary),
-		command.HookFlagValidation("glyphs", bookio.SupportedGlyphs),
-		command.HookFlagValidation("type", bookio.SupportedTypes),
+		command.HookOptValidation("summary", m),
+		command.HookOptValidation("glyphs", g),
+		command.HookOptValidation("type", t),
 	)
+}
+
+func commonFlags(c *cobra.Command, app *application.App) {
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 }

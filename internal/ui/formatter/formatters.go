@@ -985,10 +985,10 @@ func formatMetaFlags(p *ansi.Palette, b *bookmark.Bookmark) string {
 func Demo(w io.Writer, c Console, b *bookmark.Bookmark, width int) {
 	p := c.Palette()
 
-	keys := slices.Sorted(maps.Keys(Formatters))
+	keys := slices.Sorted(maps.Keys(formatters))
 
 	for _, k := range keys {
-		f := Formatters[k]
+		f := formatters[k]
 
 		if f.Hidden && f.Name != DefaultMenu && f.Name != Frame {
 			continue

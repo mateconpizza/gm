@@ -85,7 +85,7 @@ type MenuConfig struct {
 
 func (m MenuConfig) Placeholder() Placeholder { return m.placeholder }
 
-var Formatters = map[Format]Formatter{
+var formatters = map[Format]Formatter{
 	Brief: {
 		Name:   Brief,
 		Render: BriefFunc,
@@ -223,9 +223,9 @@ var Formatters = map[Format]Formatter{
 	},
 }
 
-var ValidFormats = func() []string {
-	keys := make([]string, 0, len(Formatters))
-	for k, v := range Formatters {
+var Formatters = func() []string {
+	keys := make([]string, 0, len(formatters))
+	for k, v := range formatters {
 		if !v.Hidden {
 			keys = append(keys, string(k))
 		}
@@ -236,26 +236,26 @@ var ValidFormats = func() []string {
 
 func New(name Format) (Formatter, error) {
 	if name == "" {
-		return Formatters[DefaultMenu], nil
+		return formatters[DefaultMenu], nil
 	}
 
-	if f, ok := Formatters[name]; ok {
+	if f, ok := formatters[name]; ok {
 		return f, nil
 	}
-	return Formatter{}, fmt.Errorf("%w: %q (use: %s)", ErrUnknownFormatter, name, strings.Join(ValidFormats(), ", "))
+	return Formatter{}, fmt.Errorf("%w: %q (use: %s)", ErrUnknownFormatter, name, strings.Join(Formatters(), ", "))
 }
 
 func RegisterFormatter(name string, f Formatter) {
-	Formatters[Format(name)] = f
+	formatters[Format(name)] = f
 }
 
 // DefaultMenuFmt returns the default menu formatter: oneline.
-func DefaultMenuFmt() Formatter { return Formatters[DefaultMenu] }
+func DefaultMenuFmt() Formatter { return formatters[DefaultMenu] }
 
 // DefaultFmt returns the default formatter: frame.
-func DefaultFmt() Formatter { return Formatters[Default] }
+func DefaultFmt() Formatter { return formatters[Default] }
 
 func Lookup(name Format) (Formatter, bool) {
-	f, ok := Formatters[name]
+	f, ok := formatters[name]
 	return f, ok
 }

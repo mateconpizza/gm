@@ -16,13 +16,8 @@ var ErrInvalidOption = errors.New("invalid option")
 
 const NoDomain = "(no domain)"
 
-var (
-	// aliasToSort is the flat lookup: alias or canonical name -> canonical name.
-	aliasToSort = buildAliasLookup()
-
-	// SortSupported lists the canonical names, so it can't drift from the aliases.
-	SortSupported = slices.Sorted(maps.Keys(sortAliases))
-)
+// SortAliases returns each sort's canonical name and its aliases.
+func SortAliases() map[string][]string { return maps.Clone(sortAliases) }
 
 func buildAliasLookup() map[string]string {
 	m := make(map[string]string, len(sortAliases)*4)
@@ -240,9 +235,10 @@ func Sort(s string, bs []*Bookmark) ([]*Bookmark, error) {
 		}
 
 	default:
+		supported := slices.Sorted(maps.Keys(sortAliases))
 		return nil, fmt.Errorf("%w %q: valid options: %s",
 			ErrInvalidOption,
-			s, strings.Join(SortSupported, ", "),
+			s, strings.Join(supported, ", "),
 		)
 	}
 
@@ -354,6 +350,8 @@ func normalizeSort(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.NewReplacer("_", "-", " ", "-").Replace(s)
 
+	// aliasToSort is the flat lookup: alias or canonical name -> canonical name.
+	aliasToSort := buildAliasLookup()
 	if c, ok := aliasToSort[s]; ok {
 		return c
 	}

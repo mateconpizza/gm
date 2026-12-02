@@ -34,10 +34,9 @@ func NewCmd(app *application.App) *cobra.Command {
 			)
 		},
 	}
-	command.FlagsFilter(c, app)
-	command.FlagMenu(c, app)
-	c.AddCommand(newLookupCmd(app), newSaveCmd(app))
 
+	command.FlagMenu(c, c.Flags(), app)
+	c.AddCommand(newLookupCmd(app), newSaveCmd(app))
 	return c
 }
 
@@ -49,7 +48,7 @@ func newLookupCmd(app *application.App) *cobra.Command {
 		Example: app.Example(`  $ {cmd} url archive fetch 179 --latest
   $ {cmd} url archive fetch 179 --limit 5
   $ {cmd} url archive fetch 179 --limit 5 --year 2023
-  $ {cmd} url archive get --menu
+  $ {cmd} url archive get --menu -F !archived
   $ {cmd} url archive fetch 179 --timeout 45s`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return command.Execute(
@@ -68,10 +67,11 @@ func newLookupCmd(app *application.App) *cobra.Command {
 	f.IntVarP(&app.Flags.Year, "year", "Y", 0, "restrict snapshots to a specific year")
 	f.DurationVar(&app.Flags.Timeout, "timeout", 30*time.Second, "maximum time to wait for snapshot retrieval")
 
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 	return c
 }
 
@@ -90,9 +90,13 @@ func newSaveCmd(app *application.App) *cobra.Command {
 			)
 		},
 	}
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
+
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 	return c
 }
 

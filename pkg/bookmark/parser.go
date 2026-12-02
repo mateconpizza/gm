@@ -5,12 +5,25 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/url"
 	"reflect"
 	"sort"
 	"strconv"
 	"strings"
 )
+
+var fieldAliases = map[string][]string{
+	"id":    {"id", "i", "1"},
+	"url":   {"url", "u", "2"},
+	"title": {"title", "t", "3"},
+	"tags":  {"tags", "T", "4"},
+	"desc":  {"desc", "d", "5"},
+	"notes": {"notes", "n", "6"},
+}
+
+// FieldAliases returns each sort's canonical name and its aliases.
+func FieldAliases() map[string][]string { return maps.Clone(fieldAliases) }
 
 // Field returns the value of a field.
 func Field(f string, b *Bookmark) (string, error) {

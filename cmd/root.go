@@ -99,6 +99,8 @@ func setupRootCmd(c *cobra.Command) {
 	// add custom template function used inside usage/help templates
 	cobra.AddTemplateFunc("hasFlags", command.TemplateHasFlags)
 	cobra.AddTemplateFunc("flagUsages", command.TemplateFlagUsages)
+	cobra.AddTemplateFunc("inheritedFlags", command.TemplateInheritedFlags)
+	cobra.AddTemplateFunc("hasInheritedFlags", command.TemplateHasInheritedFlags)
 
 	// override default usage template with a custom one
 	c.SetUsageTemplate(command.UsageTemplate)

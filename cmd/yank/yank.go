@@ -19,22 +19,21 @@ func NewCmd(app *application.App) *cobra.Command {
 		Aliases: []string{"copy", "y"},
 		Short:   "copy URL",
 		Example: app.Example(`  $ {cmd} yank <query>
-  $ {cmd} yank --menu
   $ {cmd} yank --menu --sort favorite
   $ {cmd} yank --tag golang
-  $ {cmd} yank --tag golang,awesome
-  $ {cmd} yank --json <query>`),
+  $ {cmd} yank -t golang,awesome
+  $ {cmd} yank -f json -F favorite`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return command.Execute(cmd.Context(), args, setupMenu(app), handler.Yank)
 		},
 	}
-
-	c.Flags().BoolVarP(&app.Flags.JSON, "json", "j", false, "yank as JSON")
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagsFormat(c, app, "", command.OptionsOf("json", "yaml"))
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 	return c
 }
 

@@ -40,10 +40,12 @@ func NewCmd(app *application.App) *cobra.Command {
 			return command.Execute(cmd.Context(), args, m, handler.Remove)
 		},
 	}
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-	command.FlagsFilter(c, app)
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 
 	c.AddCommand(
 		newDatabaseRemoveCmd(app),
@@ -65,6 +67,7 @@ func newBackupRemoveCmd(app *application.App) *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&app.Flags.All, "show-all", false, "show all backups")
+	command.HideFlag(c, "reverse")
 	return c
 }
 
@@ -79,6 +82,7 @@ func newDatabaseRemoveCmd(app *application.App) *cobra.Command {
 			return command.Run(cmd.Context(), args, handler.RemoveRepos)
 		},
 	}
-	command.FlagMenu(c, app)
+	command.FlagMenu(c, c.Flags(), app)
+	command.HideFlag(c, "reverse")
 	return c
 }

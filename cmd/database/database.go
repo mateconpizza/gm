@@ -44,11 +44,12 @@ func NewCmd(app *application.App) *cobra.Command {
 		newVacuumCmd(app),       // compact database file
 		newRenameCmd(app),       // rename database
 	)
-
+	command.HideFlag(c, "color", "db", "force", "reverse", "verbose", "yes")
 	return c
 }
 
 func newStatsCmd(app *application.App) *cobra.Command {
+	// FIX: use `format` flag (json, yaml)
 	c := &cobra.Command{
 		Use:         "stats",
 		Short:       "show database stats",
@@ -64,9 +65,8 @@ func newStatsCmd(app *application.App) *cobra.Command {
 			})
 		},
 	}
-
 	c.Flags().BoolVarP(&app.Flags.JSON, "json", "j", false, "output in JSON format")
-
+	command.HideFlag(c, "force", "reverse", "yes")
 	return c
 }
 
@@ -87,9 +87,7 @@ func newListCmd(app *application.App) *cobra.Command {
 			)
 		},
 	}
-
-	command.HideFlag(c, "force", "yes")
-
+	command.HideFlag(c, "force", "yes", "reverse", "db")
 	return c
 }
 
@@ -102,7 +100,7 @@ func newDatabaseLoadCmd(app *application.App) *cobra.Command {
 			return dbops.LoadFromMenu(cmd.Context(), app)
 		},
 	}
-
+	command.HideFlag(c, "db", "force", "reverse", "yes")
 	return c
 }
 
@@ -111,15 +109,14 @@ func newDropCmd(app *application.App) *cobra.Command {
 		Use:   "drop",
 		Short: "drop a database",
 		Example: app.Example(`  $ {cmd} db drop --db {db}
-			$ {cmd} db drop --db {db} --yes
-			$ {cmd} db drop --db work --yes`),
+  $ {cmd} db drop --db {db} --yes
+  $ {cmd} db drop --db work --yes`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return command.Run(cmd.Context(), args, handler.DropRepo)
 		},
 	}
-
 	command.FlagDBRequired(c, app)
-
+	command.HideFlag(c, "reverse")
 	return c
 }
 
@@ -134,7 +131,7 @@ func newLockCmd(app *application.App) *cobra.Command {
 			return dbops.LockDatabase(cmd.Context(), app, ui.NewDefaultConsole(app, app.Exit), args)
 		},
 	}
-
+	command.HideFlag(c, "reverse")
 	return c
 }
 
@@ -152,11 +149,13 @@ func newUnlockCmd(app *application.App) *cobra.Command {
 			return dbops.UnlockDatabase(cmd.Context(), app, ui.NewDefaultConsole(app, app.Exit), args)
 		},
 	}
-
+	command.HideFlag(c, "reverse")
 	return c
 }
 
 func newUseCmd(app *application.App) *cobra.Command {
+	opts := command.OptionsOf(append(dbops.DatabasesNames(app), "default")...)
+
 	c := &cobra.Command{
 		Use:   "use [name]",
 		Short: "set default database",
@@ -164,6 +163,7 @@ func newUseCmd(app *application.App) *cobra.Command {
 			command.SkipDBCheck,
 			command.SkipGitSync,
 		),
+		ValidArgsFunction: command.HookCompletion(opts),
 		Example: app.Example(`  $ {cmd} db use <name>
   $ {cmd} db use default`),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -173,12 +173,12 @@ func newUseCmd(app *application.App) *cobra.Command {
 			return dbops.SetDefault(cmd.Context(), app, args[0])
 		},
 	}
-
+	command.HideFlag(c, "color", "db", "force", "reverse", "yes")
 	return c
 }
 
 func newCurrentCmd(app *application.App) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:     "current",
 		Short:   "current default",
 		Aliases: []string{"default", "def"},
@@ -187,14 +187,16 @@ func newCurrentCmd(app *application.App) *cobra.Command {
 			command.SkipGitSync,
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fmt.Fprintln(os.Stdout, app.DBName)
+			fmt.Fprintln(os.Stdout, files.StripExts(app.DBName))
 			return nil
 		},
 	}
+	command.HideFlag(c, "color", "db", "force", "reverse", "yes")
+	return c
 }
 
 func newReorderCmd(app *application.App) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "reorder",
 		Short: "renumber bookmark IDs sequentially",
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -206,16 +208,20 @@ func newReorderCmd(app *application.App) *cobra.Command {
 			return dbops.ReorderDatabase(cmd.Context(), app, r, ui.NewDefaultConsole(app, app.Exit))
 		},
 	}
+	command.HideFlag(c, "reverse")
+	return c
 }
 
 func newVacuumCmd(app *application.App) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:   "vacuum",
 		Short: "compact and rebuild the database file",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return dbops.VacuumDatabase(cmd.Context(), app)
 		},
 	}
+	command.HideFlag(c, "color", "reverse", "force", "yes")
+	return c
 }
 
 func newRenameCmd(app *application.App) *cobra.Command {
@@ -232,7 +238,9 @@ func newRenameCmd(app *application.App) *cobra.Command {
 			})
 		},
 	}
+	command.FlagDBRequired(c, app)
 	c.Flags().StringVar(&app.Flags.Rename, "to", "", "new name")
 	_ = c.MarkFlagRequired("name")
+	command.HideFlag(c, "reverse")
 	return c
 }

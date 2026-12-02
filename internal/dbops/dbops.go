@@ -662,6 +662,16 @@ func IsInitializedFromPath(ctx context.Context, p string) (bool, error) {
 	return ok, nil
 }
 
+func DatabasesNames(app *application.App) []string {
+	dbs := app.Databases()
+	r := make([]string, 0, len(dbs))
+	for _, s := range dbs {
+		name := filepath.Base(files.StripExts(s))
+		r = append(r, name)
+	}
+	return r
+}
+
 // removeSlicePath removes a slice of paths.
 func removeSlicePath(ctx context.Context, d *deps.Deps, dbs []string) error {
 	c, f := d.Console(), d.Console().Frame()

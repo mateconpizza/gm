@@ -46,7 +46,7 @@ func NewCmd(app *application.App) *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&app.Flags.Print, "print", false, "print config file location")
-	command.HideFlag(c, "color", "db", "menu", "head", "tail", "fields", "sort", "tag")
+	command.HideFlag(c, "force", "reverse", "yes", "color", "db", "verbose")
 
 	c.AddCommand(newCreateCmd(app), newEditCmd(app), newViewCmd(app))
 
@@ -64,12 +64,12 @@ func newCreateCmd(app *application.App) *cobra.Command {
 			return createConfig(app, ui.NewDefaultConsole(app, app.Exit))
 		},
 	}
-	command.HideFlag(c, "db")
+	command.HideFlag(c, "db", "reverse", "color", "yes")
 	return c
 }
 
 func newEditCmd(app *application.App) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:         "edit",
 		Short:       "edit configuration file with text editor",
 		Aliases:     []string{"e"},
@@ -78,10 +78,11 @@ func newEditCmd(app *application.App) *cobra.Command {
 			if err := app.Validate(); err != nil {
 				return err
 			}
-
 			return editConfig(cmd.Context(), app)
 		},
 	}
+	command.HideFlag(c, "color", "db", "force", "reverse", "yes")
+	return c
 }
 
 func newViewCmd(app *application.App) *cobra.Command {
