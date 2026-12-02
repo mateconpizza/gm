@@ -4,13 +4,20 @@ package editor
 import (
 	"context"
 	"log/slog"
+	"maps"
 
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
 
-var Supported = []string{
-	"json", "yaml", "bookmark", "notes",
+var formatAliases = map[string][]string{
+	"json":     {"json", "j", "J"},
+	"yaml":     {"yaml", "y", "Y"},
+	"bookmark": {"bookmark", "book", "b", "B"},
+	"notes":    {"notes", "markdown", "m", "M", "mark", "n", "N"},
 }
+
+// FormatAliases returns each sort's canonical name and its aliases.
+func FormatAliases() map[string][]string { return maps.Clone(formatAliases) }
 
 type (
 	EditStrategy interface {

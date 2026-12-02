@@ -402,6 +402,11 @@ func UnlockBackup(ctx context.Context, app *application.App, c *ui.Console) erro
 func LockBackup(ctx context.Context, app *application.App, c *ui.Console) error {
 	log := app.Logger().With("op", "lock-backup")
 
+	if !files.Exists(app.Path.Backup()) {
+		log.Error("path not found", "path", app.Path.Backup())
+		return db.ErrBackupNotFound
+	}
+
 	log.Debug("selecting backups to lock")
 
 	selected, err := NewBackupSelector(app).
@@ -612,6 +617,15 @@ func MigrationsStatus(ctx context.Context, r *db.SQLite, app *application.App, c
 }
 
 func BackupList(ctx context.Context, d *deps.Deps) error {
+	app, err := d.Application(ctx)
+	if err != nil {
+		return err
+	}
+
+	if !files.Exists(app.Path.Backup()) {
+		return db.ErrBackupNotFound
+	}
+
 	r, err := d.Repository()
 	if err != nil {
 		return err
@@ -660,6 +674,16 @@ func IsInitializedFromPath(ctx context.Context, p string) (bool, error) {
 	log.Debug("initialization checked", "initialized", ok)
 
 	return ok, nil
+}
+
+func DatabasesNames(app *application.App) []string {
+	dbs := app.Databases()
+	r := make([]string, 0, len(dbs))
+	for _, s := range dbs {
+		name := filepath.Base(files.StripExts(s))
+		r = append(r, name)
+	}
+	return r
 }
 
 // removeSlicePath removes a slice of paths.

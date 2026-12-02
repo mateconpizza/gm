@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -201,6 +202,10 @@ func repoBackupListDetail(ctx context.Context, d *deps.Deps, complete bool) (str
 	if len(fs) > maxItems && !complete {
 		f.Rowln(p.Gray.Sprintf("... %d more", len(fs)-maxItems))
 		fs = fs[len(fs)-maxItems:]
+	}
+
+	if app.Flags.Reverse {
+		slices.Reverse(fs)
 	}
 
 	for i := range fs {

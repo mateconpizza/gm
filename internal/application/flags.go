@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+var ColorOpt = []string{"auto", "always", "never"}
+
 type Flags struct {
 	// Actions
 	Menu        bool   // Menu mode

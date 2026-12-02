@@ -36,15 +36,16 @@ func NewCheckCmd(app *application.App) *cobra.Command {
 	}
 
 	fields := []string{"200", "300", "400", "500"}
-	c.Flags().StringVarP(&app.Flags.Field, "code", "c", "", "filter status code: "+strings.Join(fields, ", "))
 
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-	command.FlagCompletion(c, "code", func(cmd *cobra.Command) ([]string, error) {
-		return fields, nil
-	})
+	g := c.PersistentFlags()
+	g.StringVarP(&app.Flags.Field, "code", "c", "", "filter status code: "+strings.Join(fields, ", "))
+	command.FlagCompletionNew(c, "code", command.OptionsOf(fields...))
+
+	command.FlagMenu(c, g, app)
+	command.FlagQuery(c, g, app)
+	command.FlagOutput(c, g, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, g, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, g, app, command.NewOptions(bookmark.FilterAliases()))
 
 	c.AddCommand(newUpdateCmd(app))
 
@@ -52,7 +53,7 @@ func NewCheckCmd(app *application.App) *cobra.Command {
 }
 
 func newUpdateCmd(app *application.App) *cobra.Command {
-	c := &cobra.Command{
+	return &cobra.Command{
 		Use:   "update [id|query]",
 		Short: "update metadata: title, desc, tags",
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -60,13 +61,6 @@ func newUpdateCmd(app *application.App) *cobra.Command {
 			return command.Execute(cmd.Context(), args, m, handler.UpdateMetadata)
 		},
 	}
-
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-
-	return c
 }
 
 func NewStatusCmd(app *application.App) *cobra.Command {

@@ -34,10 +34,12 @@ func NewCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-	command.FlagsFilter(c, app)
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 
 	c.AddCommand(newOpenCmd(app), newGenQR(app))
 
@@ -59,10 +61,12 @@ func newOpenCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	command.FlagMenu(c, app)
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-	command.FlagsFilter(c, app)
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 
 	return c
 }

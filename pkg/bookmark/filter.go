@@ -33,12 +33,14 @@ var filterDefs = map[string]filterDef{
 	"visited":   {[]string{"seen"}, func(b *Bookmark) bool { return b.VisitCount > 0 }},
 }
 
-var (
-	aliasToFilter = buildFilterLookup()
-
-	// FilterSupported lists the canonical filter names.
-	FilterSupported = slices.Sorted(maps.Keys(filterDefs))
-)
+// FilterAliases returns each filter's canonical name and its aliases.
+func FilterAliases() map[string][]string {
+	m := make(map[string][]string, len(filterDefs))
+	for name, d := range filterDefs {
+		m[name] = d.aliases
+	}
+	return m
+}
 
 func buildFilterLookup() map[string]string {
 	m := make(map[string]string, len(filterDefs)*3)
@@ -77,10 +79,11 @@ func FilterBy(s string, bs []*Bookmark) ([]*Bookmark, error) {
 		key := strings.ToLower(part)
 		key = strings.NewReplacer("_", "-", " ", "-").Replace(key)
 
+		aliasToFilter := buildFilterLookup()
 		name, ok := aliasToFilter[key]
 		if !ok {
 			return nil, fmt.Errorf("%w %q: valid options: %s",
-				ErrInvalidFilter, part, strings.Join(FilterSupported, ", "))
+				ErrInvalidFilter, part, strings.Join(slices.Sorted(maps.Keys(filterDefs)), ", "))
 		}
 
 		match := filterDefs[name].match

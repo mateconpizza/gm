@@ -42,11 +42,10 @@ func Setup(root *cobra.Command, app *application.App) {
 		setup.NewCmd,
 	}
 
-	for i := range cmds {
-		c := cmds[i](app)
-		command.DisableFlagSorting(c)
-		root.AddCommand(c)
+	for _, newCmd := range cmds {
+		root.AddCommand(newCmd(app))
 	}
+	command.DisableFlagSorting(root)
 }
 
 func registerCleanups(_ *application.App) {
@@ -58,35 +57,38 @@ func registerCleanups(_ *application.App) {
 }
 
 func registerRootFlags(c *cobra.Command, app *application.App) {
-	c.Flags().SortFlags = false
-
 	// -- local --
+	l := c.Flags()
+	l.SortFlags = false
+
 	// limit results (head/tail semantics)
-	command.FlagsFilter(c, app)
+	command.FlagQuery(c, l, app)
 
 	// interactive mode
-	command.FlagMenu(c, app)
+	command.FlagMenu(c, l, app)
 
 	// output formatting
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-
-	// sorting strategy (domain-specific ordering options)
-	command.FlagSort(c, app, bookmark.SortSupported)
+	command.FlagOutput(c, l, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
 
 	// filtering strategy
-	command.FlagFilter(c, app, bookmark.FilterSupported)
+	command.FlagFilter(c, l, app, command.NewOptions(bookmark.FilterAliases()))
+
+	// sorting strategy (domain-specific ordering options)
+	command.FlagSort(c, l, app, command.NewOptions(bookmark.SortAliases()))
 
 	// field selection for output projection
-	command.FlagFields(c, app, []string{"id", "url", "title", "tags", "desc"})
+	command.FlagFields(c, l, app, command.NewOptions(bookmark.FieldAliases()))
 
 	// -- global --
 	g := c.PersistentFlags()
+	g.SortFlags = false
 
 	// database selection
-	command.FlagDatabase(c, app)
+	command.FlagDatabase(c, g, app)
 
 	// output colorization policy
 	g.StringVar(&app.Flags.ColorStr, "color", "auto", "colorize output: auto, always, never")
+	command.FlagCompletionNew(c, "color", command.OptionsOf(application.ColorOpt...))
 
 	// non-interactive confirmation
 	g.BoolVarP(&app.Flags.Yes, "yes", "y", false, "assume yes")
@@ -95,10 +97,10 @@ func registerRootFlags(c *cobra.Command, app *application.App) {
 	g.BoolVar(&app.Flags.Force, "force", false, "force action")
 
 	// reverse results
-	g.BoolVar(&app.Flags.Reverse, "reverse", false, "reverse result")
+	g.BoolVar(&app.Flags.Reverse, "reverse", false, "reverse sort order")
 
 	// verbosity level
-	g.CountVarP(&app.Flags.Verbose, "verbose", "v", "increase verbosity (-v, -vv, -vvv)")
+	g.CountVarP(&app.Flags.Verbose, "verbose", "v", "increase verbosity (-v, -vv, -vvv, -vvvv)")
 
 	// version
 	c.Flags().BoolVarP(&app.Flags.Version, "version", "V", false, "version")

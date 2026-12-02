@@ -44,6 +44,7 @@ var InitCmd = &cobra.Command{
 }
 
 func NewCmd(_ *application.App) *cobra.Command {
+	command.HideFlag(InitCmd, "reverse")
 	return InitCmd
 }
 

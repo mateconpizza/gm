@@ -59,6 +59,11 @@ go install github.com/mateconpizza/gm@latest
 
 ```sh
 $ gm --help
+CLI tool for managing bookmarks from the terminal.
+
+Add, search, tag, and organize bookmarks, with an interactive menu,
+git-backed sync, and support for multiple databases.
+
 usage: gm [query] [flags] [command]
 
 commands:
@@ -73,22 +78,26 @@ commands:
   tag         tags operations (wip)
   db          database operations
   git         git operations
-  config      configuration
+  config      configuration file
 
 flags:
-  -t, --tag strings     filter by tag(s)
-  -H, --head int        limit to first N bookmarks
-  -T, --tail int        limit to last N bookmarks
-  -m, --menu            select interactively
-  -o, --output string   output format: bar, brief, card, flow, mini, minimal, multiline, oneline
-  -s, --sort string     sort by: favorite, newest, visited, popular, reverse
-  -f, --fields string   select fields: id, url, title, tags, desc
-      --db string       database name (default "main.db")
-      --color string    colorize output: always, never (default "always")
-  -y, --yes             assume yes
-      --force           force action
-  -v, --verbose count   increase verbosity (-v, -vv, -vvv)
-  -V, --version         version
+  -t, --tag strings      filter by tag(s)
+  -H, --head int         limit to first N bookmarks
+  -T, --tail int         limit to last N bookmarks
+  -m, --menu             select interactively
+  -o, --output string    bar, brief, card, default, flow, mini, minimal, multiline,
+                         notes, oneline (default "frame")
+  -F, --filter string    active, archived, favorite, inactive, notes, unchecked, untagged, unvisited, visited
+  -s, --sort string      domain, favorite, inactive, newest, oldest, popular, smart,
+                         stale, unchecked, unvisited, updated, visited
+  -f, --fields string    desc, id, notes, tags, title, url
+      --db string        database name (default "main.db")
+      --color string     colorize output: auto, always, never (default "auto")
+      --reverse          reverse sort order
+      --force            force action
+  -y, --yes              assume yes
+  -V, --version          version
+  -v, --verbose count    increase verbosity (-v, -vv, -vvv, -vvvv)
 ```
 
 ### Environment Variables

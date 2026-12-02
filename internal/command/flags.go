@@ -1,7 +1,9 @@
 package command
 
 import (
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	files "github.com/mateconpizza/gofiles"
@@ -37,27 +39,23 @@ commands:
 flags:
 {{flagUsages .LocalFlags | trimTrailingWhitespaces}}
 {{- end}}
-{{- if .HasAvailableInheritedFlags}}
+{{- if hasInheritedFlags .}}
 
 global:
-{{flagUsages .InheritedFlags | trimTrailingWhitespaces}}
+{{flagUsages (inheritedFlags .) | trimTrailingWhitespaces}}
 {{- end}}
 `
 
-func FlagOutput(c *cobra.Command, app *application.App, def string, supported []string) {
-	c.Flags().StringVarP(&app.Flags.Output, "output", "o", def, wrapAtWidth(supported, 60))
-	FlagCompletion(c, "output", func(cmd *cobra.Command) ([]string, error) {
-		return supported, nil
-	})
-	PrependHookE(c, HookFlagValidation("output", supported))
+func FlagOutput(c *cobra.Command, f *pflag.FlagSet, app *application.App, def string, opts Options) {
+	f.StringVarP(&app.Flags.Output, "output", "o", def, WrapAtWidth(opts.Names(), 60))
+	FlagCompletionNew(c, "output", opts)
+	PrependHookE(c, HookFlagValidation("output", opts.Names()))
 }
 
-func FlagFields(c *cobra.Command, app *application.App, supported []string) {
-	c.Flags().StringVarP(&app.Flags.Field, "fields", "f", "", wrapAtWidth(supported, 60))
-	FlagCompletion(c, "fields", func(cmd *cobra.Command) ([]string, error) {
-		return supported, nil
-	})
-	PrependHookE(c, HookFlagValidation("fields", supported))
+func FlagFields(c *cobra.Command, f *pflag.FlagSet, app *application.App, opts Options) {
+	f.StringVarP(&app.Flags.Field, "fields", "f", "", WrapAtWidth(opts.Names(), 60))
+	FlagListCompletion(c, "fields", opts)
+	PrependHookE(c, HookOptValidation("fields", opts))
 }
 
 func FlagDBRequired(c *cobra.Command, app *application.App) {
@@ -65,54 +63,52 @@ func FlagDBRequired(c *cobra.Command, app *application.App) {
 	_ = c.MarkFlagRequired("db")
 }
 
-func FlagDatabase(c *cobra.Command, app *application.App) {
-	g := c.PersistentFlags()
-	g.StringVar(&app.DBName, "db", app.DBName, "database name")
+func FlagDatabase(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	f.StringVar(&app.DBName, "db", app.DBName, "database name")
 
-	items, _ := files.FindByExtension(app.Path.Home(), ".db")
+	items, err := files.FindByExtension(app.Path.Home(), ".db")
+	if err != nil {
+		app.Logger().With("stage", "flag-database").
+			Warn("init", "error", err)
+		return
+	}
 	dbs := make([]string, 0, len(items))
 	for _, f := range items {
 		base := filepath.Base(f)
 		dbs = append(dbs, strings.TrimSuffix(base, ".db"))
 	}
-
-	FlagCompletion(c, "db", func(cmd *cobra.Command) ([]string, error) {
-		return dbs, nil
-	})
+	FlagCompletionNew(c, "db", OptionsOf(dbs...))
 }
 
-func FlagsFilter(c *cobra.Command, app *application.App) {
-	c.Flags().StringSliceVarP(&app.Flags.Tags, "tag", "t", nil, "filter by tag(s)")
-	c.Flags().IntVarP(&app.Flags.Head, "head", "H", 0, "limit to first N bookmarks")
-	c.Flags().IntVarP(&app.Flags.Tail, "tail", "T", 0, "limit to last N bookmarks")
+func FlagQuery(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	f.StringSliceVarP(&app.Flags.Tags, "tag", "t", nil, "filter by tag(s)")
+	f.IntVarP(&app.Flags.Head, "head", "H", 0, "limit to first N bookmarks")
+	f.IntVarP(&app.Flags.Tail, "tail", "T", 0, "limit to last N bookmarks")
 	FlagCompletion(c, "tag", tagFetcher(app))
 }
 
-func FlagsFormat(c *cobra.Command, app *application.App, supported []string) {
-	c.Flags().StringVarP(&app.Flags.Format, "format", "f", "bookmark", wrapAtWidth(supported, 60))
-	FlagCompletion(c, "format", func(cmd *cobra.Command) ([]string, error) {
-		return supported, nil
-	})
-	PrependHookE(c, HookFlagValidation("format", supported))
+func FlagsFormat(c *cobra.Command, app *application.App, def string, opts Options) {
+	c.Flags().StringVarP(&app.Flags.Format, "format", "f", def, WrapAtWidth(opts.Names(), 60))
+	FlagCompletionNew(c, "format", opts)
+	PrependHookE(c, HookOptValidation("format", opts))
 }
 
-func FlagMenu(c *cobra.Command, app *application.App) {
-	c.Flags().BoolVarP(&app.Flags.Menu, "menu", "m", false, "select interactively")
+func FlagMenu(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	f.BoolVarP(&app.Flags.Menu, "menu", "m", false, "select interactively")
 }
 
-func FlagSort(c *cobra.Command, app *application.App, supported []string) {
-	c.Flags().StringVarP(&app.Flags.Sort, "sort", "s", "", wrapAtWidth(supported, 70))
+func FlagSort(c *cobra.Command, f *pflag.FlagSet, app *application.App, opts Options) {
+	f.StringVarP(&app.Flags.Sort, "sort", "s", "", WrapAtWidth(opts.Names(), 60))
 	FlagCompletion(c, "sort", func(cmd *cobra.Command) ([]string, error) {
-		return supported, nil
+		return opts.Names(), nil
 	})
+	PrependHookE(c, HookOptValidation("sort", opts))
 }
 
-func FlagFilter(c *cobra.Command, app *application.App, supported []string) {
-	c.PersistentFlags().StringVarP(&app.Flags.Filter, "filter", "F", "", wrapAtWidth(supported, 120))
-	FlagCompletion(c, "filter", func(cmd *cobra.Command) ([]string, error) {
-		return supported, nil
-	})
-	PrependHookE(c, HookFlagValidation("filter", supported))
+func FlagFilter(c *cobra.Command, f *pflag.FlagSet, app *application.App, opts Options) {
+	f.StringVarP(&app.Flags.Filter, "filter", "F", "", WrapAtWidth(opts.Names(), 120))
+	FlagCompletionNew(c, "filter", opts)
+	PrependHookE(c, HookOptValidation("filter", opts))
 }
 
 func TemplateHasFlags(c *cobra.Command) bool {
@@ -169,22 +165,77 @@ func TemplateFlagUsages(fs *pflag.FlagSet) string {
 	return strings.Join(lines, "\n")
 }
 
+// TemplateInheritedFlags returns c's inherited flags minus the ones hidden for c.
+func TemplateInheritedFlags(c *cobra.Command) *pflag.FlagSet {
+	hidden := strings.Split(c.Annotations[AnnotationHideFlags], ",")
+
+	out := pflag.NewFlagSet(c.Name(), pflag.ContinueOnError)
+	c.InheritedFlags().VisitAll(func(f *pflag.Flag) {
+		if !slices.Contains(hidden, f.Name) {
+			out.AddFlag(f) // read-only use: only rendered, never parsed
+		}
+	})
+
+	return out
+}
+
+func TemplateHasInheritedFlags(c *cobra.Command) bool {
+	return TemplateInheritedFlags(c).HasAvailableFlags()
+}
+
+// HideFlag leaves inherited flags out of c's help. They remain defined, so
+// scripts that pass them keep working.
 func HideFlag(c *cobra.Command, names ...string) {
-	for _, name := range names {
-		// search local flags
-		if f := c.Flags().Lookup(name); f != nil {
-			f.Hidden = true
-			continue
-		}
-		// search in flags inherited from the parent
-		if f := c.InheritedFlags().Lookup(name); f != nil {
-			f.Hidden = true
-			continue
-		}
-		// not found?: register as local and hide
-		c.Flags().Bool(name, false, "")
-		_ = c.Flags().MarkHidden(name)
+	// Annotations can be a shared map.
+	c.Annotations = maps.Clone(c.Annotations)
+	if c.Annotations == nil {
+		c.Annotations = map[string]string{}
 	}
+
+	prev := c.Annotations[AnnotationHideFlags]
+	c.Annotations[AnnotationHideFlags] = strings.Trim(prev+","+strings.Join(names, ","), ",")
+}
+
+// FlagItemsFetcher returns completion candidates computed at completion time.
+type FlagItemsFetcher func(cmd *cobra.Command) ([]string, error)
+
+func FlagCompletion(c *cobra.Command, flag string, fetch FlagItemsFetcher) {
+	_ = c.RegisterFlagCompletionFunc(
+		flag,
+		func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+			items, err := fetch(cmd)
+			if err != nil {
+				return nil, cobra.ShellCompDirectiveError
+			}
+			return items, cobra.ShellCompDirectiveNoFileComp
+		},
+	)
+}
+
+// FlagCompletionNew registers completion for a single-value flag from opts.
+// Only canonical names are offered, so aliases don't clutter the list.
+func FlagCompletionNew(c *cobra.Command, flag string, opts Options) {
+	_ = c.RegisterFlagCompletionFunc(
+		flag,
+		func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+			return filterPrefix(opts.Names(), toComplete), cobra.ShellCompDirectiveNoFileComp
+		},
+	)
+}
+
+// FlagCompletionFunc registers completion for a flag whose candidates are
+// computed when the user presses TAB.
+func FlagCompletionFunc(c *cobra.Command, flag string, fetch FlagItemsFetcher) {
+	_ = c.RegisterFlagCompletionFunc(
+		flag,
+		func(cmd *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+			items, err := fetch(cmd)
+			if err != nil {
+				return nil, cobra.ShellCompDirectiveError
+			}
+			return filterPrefix(items, toComplete), cobra.ShellCompDirectiveNoFileComp
+		},
+	)
 }
 
 // DisableFlagSorting recursively disables flag sorting on a command
@@ -199,17 +250,58 @@ func DisableFlagSorting(c *cobra.Command) *cobra.Command {
 	return c
 }
 
-type FlagItemsFetcher func(cmd *cobra.Command) ([]string, error)
+// filterPrefix returns the items that start with prefix.
+func filterPrefix(items []string, prefix string) []string {
+	if prefix == "" {
+		return items
+	}
 
-func FlagCompletion(c *cobra.Command, flag string, fetch FlagItemsFetcher) {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		if strings.HasPrefix(it, prefix) {
+			out = append(out, it)
+		}
+	}
+
+	return out
+}
+
+// FlagListCompletion completes a comma-separated flag value ("url,tit<TAB>"):
+// it keeps what was already typed and offers the options not used yet.
+func FlagListCompletion(c *cobra.Command, flag string, opts Options) {
 	_ = c.RegisterFlagCompletionFunc(
 		flag,
-		func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-			items, err := fetch(cmd)
-			if err != nil {
-				return nil, cobra.ShellCompDirectiveError
+		func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+			// "url,ti" -> prefix "url,", partial "ti"
+			var prefix string
+			if i := strings.LastIndex(toComplete, ","); i >= 0 {
+				prefix = toComplete[:i+1]
 			}
-			return items, cobra.ShellCompDirectiveNoFileComp
+			partial := toComplete[len(prefix):]
+
+			// Values already typed, resolved to canonical names so that an
+			// alias ("fav") also hides its option ("favorite").
+			used := make(map[string]bool)
+			for v := range strings.SplitSeq(strings.TrimSuffix(prefix, ","), ",") {
+				if v = strings.TrimSpace(v); v == "" {
+					continue
+				}
+				if canonical, ok := opts.Resolve(v); ok {
+					v = canonical
+				}
+				used[v] = true
+			}
+
+			var out []string
+			for _, name := range opts.Names() {
+				if !used[name] && strings.HasPrefix(name, partial) {
+					out = append(out, prefix+name)
+				}
+			}
+
+			// NoSpace: after "url" the shell must not insert a space, so you can
+			// type "," and complete again.
+			return out, cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveNoSpace
 		},
 	)
 }
@@ -244,7 +336,7 @@ func tagFetcher(app *application.App) FlagItemsFetcher {
 	}
 }
 
-func wrapAtWidth(supported []string, w int) string { return WrapFields(supported, ", ", w) }
+func WrapAtWidth(supported []string, w int) string { return WrapFields(supported, ", ", w) }
 
 // WrapFields formats fields into lines no longer than maxLen,
 // joining fields with sep and inserting newlines when needed.

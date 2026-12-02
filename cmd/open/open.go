@@ -52,9 +52,11 @@ func NewCmd(app *application.App) *cobra.Command {
 			return command.Execute(cmd.Context(), args, m, handler.Open)
 		},
 	}
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 	return c
 }

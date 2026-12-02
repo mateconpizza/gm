@@ -64,17 +64,19 @@ func NewCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
+	g := c.PersistentFlags()
+	command.FlagMenu(c, g, app)
+	command.FlagQuery(c, g, app)
+	command.FlagOutput(c, c.Flags(), app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, g, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, g, app, command.NewOptions(bookmark.FilterAliases()))
 	c.AddCommand(newEditNotesCmd(app))
 
 	return c
 }
 
 func newEditNotesCmd(app *application.App) *cobra.Command {
-	c := &cobra.Command{
+	return &cobra.Command{
 		Use:   "edit [query]",
 		Short: "edit notes with text editor",
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -89,13 +91,6 @@ func newEditNotesCmd(app *application.App) *cobra.Command {
 					WithRepoName(app.DBBaseName())))
 		},
 	}
-
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
-
-	return c
 }
 
 func printNotes(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {

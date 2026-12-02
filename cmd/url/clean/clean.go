@@ -38,9 +38,8 @@ func NewCmd(app *application.App) *cobra.Command {
 	}
 
 	c.Flags().BoolVarP(&app.Flags.All, "all", "a", false, "remove all parameters")
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-
+	command.FlagMenu(c, c.Flags(), app)
+	command.FlagQuery(c, c.Flags(), app)
 	return c
 }
 

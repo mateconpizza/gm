@@ -372,11 +372,11 @@ func TagsWith(s, sep string) string {
 //	-------- label --------
 func SpanCenter(width int, label, char string) string {
 	const spaces = 2
-	if width < len(label)+spaces {
+	if width < VisibleWidth(label)+spaces {
 		return label
 	}
 
-	dashCount := width - len(label) - spaces
+	dashCount := width - VisibleWidth(label) - spaces
 	left := dashCount / 2
 	right := dashCount - left
 

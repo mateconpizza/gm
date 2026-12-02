@@ -153,7 +153,7 @@ func Yank(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 		return err
 	}
 
-	content, err := clipboardContent(bs, app.Flags.JSON)
+	content, err := clipboardContent(bs, app.Flags.Format)
 	if err != nil {
 		return err
 	}
@@ -633,20 +633,34 @@ func recordVisits(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) er
 	return nil
 }
 
-func clipboardContent(bs []*bookmark.Bookmark, asJSON bool) (string, error) {
-	if asJSON {
-		b, err := port.ToJSON(bs)
+func clipboardContent(bs []*bookmark.Bookmark, format string) (string, error) {
+	var sb strings.Builder
+
+	records := make([]*bookmark.Record, 0, len(bs))
+	for _, b := range bs {
+		records = append(records, b.Record())
+	}
+
+	switch format {
+	case "json":
+		data, err := port.ToJSON(records)
 		if err != nil {
 			return "", err
 		}
+		sb.Write(data)
 
-		return string(b), nil
-	}
+	case "yaml":
+		data, err := port.ToYAML(records)
+		if err != nil {
+			return "", err
+		}
+		sb.Write(data)
 
-	var sb strings.Builder
-	for _, b := range bs {
-		sb.WriteString(b.URL)
-		sb.WriteByte('\n')
+	default:
+		for _, b := range records {
+			sb.WriteString(b.URL)
+			sb.WriteByte('\n')
+		}
 	}
 
 	return sb.String(), nil

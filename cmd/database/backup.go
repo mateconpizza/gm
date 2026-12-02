@@ -21,6 +21,7 @@ func newBackupCmd(app *application.App) *cobra.Command {
 		newBackupLockCmd(app),
 		newBackupUnlockCmd(app),
 	)
+	command.HideFlag(c, "color", "db", "force", "reverse", "verbose", "yes")
 	return c
 }
 
@@ -34,6 +35,7 @@ func newBackupLockCmd(app *application.App) *cobra.Command {
 			return dbops.LockBackup(cmd.Context(), app, ui.NewDefaultConsole(app, app.Exit))
 		},
 	}
+	command.HideFlag(c, "reverse")
 	return c
 }
 
@@ -47,6 +49,7 @@ func newBackupUnlockCmd(app *application.App) *cobra.Command {
 			return dbops.UnlockBackup(cmd.Context(), app, ui.NewDefaultConsole(app, app.Exit))
 		},
 	}
+	command.HideFlag(c, "reverse")
 	return c
 }
 
@@ -57,6 +60,7 @@ func newBackupListCmd(app *application.App) *cobra.Command {
 		Aliases: []string{"l", "ls", "info", "i"},
 		Example: app.Example(`  $ {cmd} db backup list
   $ {cmd} db backup list --db work
+  $ {cmd} db backup list --reverse
   $ {cmd} db backup ls`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return command.Run(cmd.Context(), args, dbops.BackupList)

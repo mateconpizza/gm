@@ -14,6 +14,7 @@ import (
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
 	"github.com/mateconpizza/gm/internal/testutil"
 	"github.com/mateconpizza/gm/internal/ui/formatter"
+	"github.com/mateconpizza/gm/internal/ui/frame"
 )
 
 func TestHookInjectApp(t *testing.T) {
@@ -686,6 +687,233 @@ func TestHookValidateRenameTarget(t *testing.T) {
 
 			if err != nil {
 				t.Fatalf("ValidateRenameTarget() unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func TestHookFlagValidation(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		flagType     string
+		defaultValue string
+		value        string
+		changed      bool
+		supported    []string
+		wantErr      error
+		wantErrMsg   string
+	}{
+		{
+			name:         "unchanged_value",
+			flagType:     "string",
+			defaultValue: "invalid",
+			supported:    []string{"json", "yaml"},
+		},
+		{
+			name:      "valid_value",
+			flagType:  "string",
+			value:     "json",
+			changed:   true,
+			supported: []string{"json", "yaml"},
+		},
+		{
+			name:      "invalid_value",
+			flagType:  "string",
+			value:     "xml",
+			changed:   true,
+			supported: []string{"json", "yaml"},
+			wantErr:   ErrInvalidOption,
+		},
+		{
+			name:      "empty_value_supported",
+			flagType:  "string",
+			value:     "",
+			changed:   true,
+			supported: []string{"", "json"},
+		},
+		{
+			name:      "empty_value_unsupported",
+			flagType:  "string",
+			value:     "",
+			changed:   true,
+			supported: []string{"json", "yaml"},
+			wantErr:   ErrInvalidOption,
+		},
+		{
+			name:      "empty_supported_options",
+			flagType:  "string",
+			value:     "json",
+			changed:   true,
+			supported: nil,
+			wantErr:   ErrInvalidOption,
+		},
+		{
+			name:      "missing_flag",
+			flagType:  "none",
+			changed:   false,
+			supported: []string{"json", "yaml"},
+		},
+		{
+			name:       "wrong_flag_type",
+			flagType:   "bool",
+			value:      "true",
+			changed:    true,
+			supported:  []string{"true", "false"},
+			wantErrMsg: "trying to get string value",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cmd := &cobra.Command{}
+
+			switch tt.flagType {
+			case "string":
+				cmd.Flags().String("format", tt.defaultValue, "")
+			case "bool":
+				cmd.Flags().Bool("format", false, "")
+			}
+
+			if tt.changed {
+				if err := cmd.Flags().Set("format", tt.value); err != nil {
+					t.Fatalf("setting flag: %v", err)
+				}
+			}
+
+			err := HookFlagValidation("format", tt.supported)(cmd, nil)
+
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("HookFlagValidation() error = %v; want %v", err, tt.wantErr)
+				}
+				return
+			}
+
+			if tt.wantErrMsg != "" {
+				if err == nil {
+					t.Fatal("HookFlagValidation() expected error, got nil")
+				}
+				if !strings.Contains(err.Error(), tt.wantErrMsg) {
+					t.Fatalf("HookFlagValidation() error = %q; want substring %q", err, tt.wantErrMsg)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("HookFlagValidation() unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func TestHookAppCfgVal(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name              string
+		annotations       map[string]string
+		parentAnnotations map[string]string
+		mutate            func(*application.App)
+		wantErr           error
+	}{
+		{
+			name: "valid_config",
+		},
+		{
+			name: "skip_validation_on_command",
+			annotations: map[string]string{
+				AnnotationSkipAppCfg: "true",
+			},
+			mutate: func(app *application.App) {
+				app.UI.Border = frame.Border("invalid")
+			},
+		},
+		{
+			name: "skip_validation_on_parent",
+			parentAnnotations: map[string]string{
+				AnnotationSkipAppCfg: "true",
+			},
+			mutate: func(app *application.App) {
+				app.UI.Border = frame.Border("invalid")
+			},
+		},
+		{
+			name: "annotation_false_does_not_skip",
+			annotations: map[string]string{
+				AnnotationSkipAppCfg: "false",
+			},
+			mutate: func(app *application.App) {
+				app.UI.Border = frame.Border("invalid")
+			},
+			wantErr: application.ErrInvalidConfig,
+		},
+		{
+			name: "invalid_border",
+			mutate: func(app *application.App) {
+				app.UI.Border = frame.Border("invalid")
+			},
+			wantErr: application.ErrInvalidConfig,
+		},
+		{
+			name: "invalid_glyphs",
+			mutate: func(app *application.App) {
+				app.UI.GlyphMode = formatter.GlyphMode("invalid")
+			},
+			wantErr: application.ErrInvalidConfig,
+		},
+		{
+			name: "invalid_output_format",
+			mutate: func(app *application.App) {
+				app.UI.Format = "invalid"
+			},
+			wantErr: application.ErrInvalidConfig,
+		},
+		{
+			name: "invalid_menu_format",
+			mutate: func(app *application.App) {
+				app.Menu.Format = "invalid"
+			},
+			wantErr: application.ErrInvalidConfig,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			app := testutil.NewApp(t)
+			if tt.mutate != nil {
+				tt.mutate(app)
+			}
+
+			cmd := &cobra.Command{
+				Use:         "view",
+				Annotations: tt.annotations,
+			}
+
+			if tt.parentAnnotations != nil {
+				parent := &cobra.Command{
+					Use:         "config",
+					Annotations: tt.parentAnnotations,
+				}
+				parent.AddCommand(cmd)
+			}
+
+			err := HookAppCfgVal(app)(cmd, nil)
+
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("HookAppCfgVal() error = %v; want %v", err, tt.wantErr)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("HookAppCfgVal() unexpected error: %v", err)
 			}
 		})
 	}

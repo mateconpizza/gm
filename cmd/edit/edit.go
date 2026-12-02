@@ -30,17 +30,21 @@ func NewCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	command.FlagSort(c, app, bookmark.SortSupported)
-	command.FlagMenu(c, app)
-	command.FlagsFilter(c, app)
-	command.FlagsFormat(c, app, editor.Supported)
-	command.FlagOutput(c, app, app.Format(), formatter.ValidFormats())
+	f := c.Flags()
+	command.FlagMenu(c, f, app)
+	command.FlagQuery(c, f, app)
+	command.FlagsFormat(c, app, "bookmark", command.NewOptions(editor.FormatAliases()))
+	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
+	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 
 	return c
 }
 
 func newStrategy(app *application.App) editor.EditStrategy {
-	switch app.Flags.Format {
+	f, _ := command.NewOptions(editor.FormatAliases()).Resolve(app.Flags.Format)
+
+	switch f {
 	case "json":
 		return editor.NewJSONStrategy()
 	case "yaml":

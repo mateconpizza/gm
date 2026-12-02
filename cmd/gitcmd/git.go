@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -61,7 +60,7 @@ func NewCmd(app *application.App) *cobra.Command {
 		newSetCmd(app),      // configuration
 	)
 
-	command.HideFlag(c, "reverse", "filter")
+	command.HideFlag(c, "reverse", "filter", "db", "force", "yes")
 
 	return c
 }
@@ -109,7 +108,7 @@ func newInitRepoCmd(app *application.App) *cobra.Command {
 				}
 				app.Git.SetManager(gm)
 
-				log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
+				log := app.Logger().With("cmd", command.Slug(cmd))
 
 				c := d.Console()
 				if err := gitops.Init(cmd.Context(), app, c); err != nil {
@@ -124,6 +123,7 @@ func newInitRepoCmd(app *application.App) *cobra.Command {
 	}
 
 	c.Flags().BoolVar(&app.Flags.Reinit, "reinit", false, "reinitialize existing repository")
+	command.HideFlag(c, "db", "reverse")
 
 	return c
 }
@@ -153,12 +153,12 @@ func newRawCmd(app *application.App) *cobra.Command {
 			return g.Exec(cmd.Context(), args...)
 		},
 	}
-
+	command.HideFlag(c, "db", "reverse", "force")
 	return c
 }
 
 func newCloneCmd(app *application.App) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use:                "clone",
 		Short:              "import git",
 		Long:               "clone bookmarks from a remote repository",
@@ -171,6 +171,8 @@ func newCloneCmd(app *application.App) *cobra.Command {
 			return command.Run(cmd.Context(), args, gitops.Clone)
 		},
 	}
+	command.HideFlag(c, "db", "reverse")
+	return c
 }
 
 func newDisableCmd(app *application.App) *cobra.Command {
@@ -181,7 +183,7 @@ func newDisableCmd(app *application.App) *cobra.Command {
 		Aliases:     []string{"off"},
 		PostRun:     command.HookGitStatus(app),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
+			log := app.Logger().With("cmd", command.Slug(cmd))
 			if !app.GitEnabled() {
 				log.Error("git: already disable")
 				return app.Failure()
@@ -191,9 +193,7 @@ func newDisableCmd(app *application.App) *cobra.Command {
 			return app.WriteConfig(true)
 		},
 	}
-
-	command.HideFlag(c, "db", "color", "yes", "force")
-
+	command.HideFlag(c, "db", "color", "yes", "force", "reverse")
 	return c
 }
 
@@ -208,7 +208,7 @@ func newEnableCmd(app *application.App) *cobra.Command {
 			command.HookGitPrune(app),
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
+			log := app.Logger().With("cmd", command.Slug(cmd))
 			if app.GitEnabled() {
 				log.Warn("git: already enabled")
 				return app.Failure()
@@ -218,9 +218,7 @@ func newEnableCmd(app *application.App) *cobra.Command {
 			return app.WriteConfig(true)
 		},
 	}
-
-	command.HideFlag(c, "db", "color", "yes", "force")
-
+	command.HideFlag(c, "db", "color", "yes", "force", "reverse")
 	return c
 }
 
@@ -276,6 +274,7 @@ func newSyncCmd(app *application.App) *cobra.Command {
 	}
 
 	c.Flags().BoolVar(&app.Flags.All, "all", false, "sync all tracked databases")
+	command.HideFlag(c, "reverse")
 
 	return c
 }
@@ -291,14 +290,12 @@ func newLoggingCmd(app *application.App) *cobra.Command {
   $ {cmd} git logging off`),
 	}
 
-	command.HideFlag(c, "db", "color", "yes", "force")
-
-	c.AddCommand(&cobra.Command{
+	enable := &cobra.Command{
 		Use:     "enable",
 		Short:   "enable logging",
 		Aliases: []string{"on"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
+			log := app.Logger().With("cmd", command.Slug(cmd))
 			if app.Git.Log {
 				log.Warn("git: output logging already enable")
 				return app.Failure()
@@ -308,14 +305,14 @@ func newLoggingCmd(app *application.App) *cobra.Command {
 			log.Warn("git: output logging enabled")
 			return app.WriteConfig(true)
 		},
-	})
+	}
 
-	c.AddCommand(&cobra.Command{
+	disable := &cobra.Command{
 		Use:     "disable",
 		Short:   "disable logging",
 		Aliases: []string{"off"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
+			log := app.Logger().With("cmd", command.Slug(cmd))
 			if !app.Git.Log {
 				log.Warn("git: output logging already disable")
 				return app.Failure()
@@ -325,7 +322,12 @@ func newLoggingCmd(app *application.App) *cobra.Command {
 			log.Warn("git: output logging disabled")
 			return app.WriteConfig(true)
 		},
-	})
+	}
+
+	c.AddCommand(enable, disable)
+	command.HideFlag(c, "db", "color", "yes", "force", "reverse")
+	command.HideFlag(enable, "db", "color", "yes", "force", "reverse")
+	command.HideFlag(disable, "db", "color", "yes", "force", "reverse")
 
 	return c
 }
@@ -341,7 +343,7 @@ func newInfoCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	command.HideFlag(c, "db", "yes", "force")
+	command.HideFlag(c, "db", "yes", "force", "reverse")
 
 	return c
 }
@@ -362,7 +364,7 @@ func newSetCmd(app *application.App) *cobra.Command {
 	c.AddCommand(
 		newLoggingCmd(app), // configure git command logging
 	)
-	command.HideFlag(c, "color", "db", "menu", "head", "tail", "fields", "sort", "tag", "filter")
+	command.HideFlag(c, "color", "db", "reverse", "force")
 
 	return c
 }
@@ -403,7 +405,7 @@ func newReadmeEnable(app *application.App) *cobra.Command {
 		Aliases:     []string{"on"},
 		Annotations: command.SkipGitReadmeCheck,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
+			log := app.Logger().With("cmd", command.Slug(cmd))
 			if app.Git.Readme.Enabled {
 				log.Warn("git: readme already enable")
 				return app.Failure()
@@ -422,7 +424,7 @@ func newReadmeDisable(app *application.App) *cobra.Command {
 		Short:   "disable repository README.md",
 		Aliases: []string{"off"},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			log := app.Logger().With("cmd", strings.ReplaceAll(cmd.CommandPath(), " ", "-"))
+			log := app.Logger().With("cmd", command.Slug(cmd))
 			if !app.Git.Readme.Enabled {
 				log.Warn("git: readme already disable")
 				return app.Failure()
