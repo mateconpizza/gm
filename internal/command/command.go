@@ -104,6 +104,10 @@ func Execute(ctx context.Context, args []string, m *menu.Menu[*bookmark.Bookmark
 
 		log.Debug("sorted and filtered", "before", n, "after", len(bs), "custom_filters", len(filters))
 
+		if len(bs) == 0 {
+			return app.Failure()
+		}
+
 		if f.Menu && len(bs) > 0 {
 			n = len(bs)
 

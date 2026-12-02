@@ -861,7 +861,7 @@ func formatColorFlags(p *ansi.Palette, g *Glyphs, b *bookmark.Bookmark) string {
 		flags.WriteString(g.Broken)
 	}
 	if !b.IsActive {
-		flags.WriteString(p.Cyan.Code())
+		flags.WriteString(p.Blue.Code())
 		flags.WriteString(g.Inactive)
 	}
 
@@ -983,6 +983,11 @@ func formatMetaFlags(p *ansi.Palette, b *bookmark.Bookmark) string {
 }
 
 func Demo(w io.Writer, c Console, b *bookmark.Bookmark, width int) {
+	const (
+		char         = "─"
+		footerOffset = 5
+	)
+
 	p := c.Palette()
 
 	keys := slices.Sorted(maps.Keys(formatters))
@@ -1000,7 +1005,7 @@ func Demo(w io.Writer, c Console, b *bookmark.Bookmark, width int) {
 		}
 
 		// Render a clean section header with a badge-like feel
-		line := strings.Repeat("─", max(0, width-len(name)))
+		line := strings.Repeat(char, max(0, width-len(name)))
 		fmt.Fprintf(w, "%s %s %s\n",
 			p.Dim.With().Sprint("["+name+"]"),
 			p.Dim.Sprint(line),
@@ -1012,11 +1017,15 @@ func Demo(w io.Writer, c Console, b *bookmark.Bookmark, width int) {
 		fmt.Fprintln(w)
 	}
 
+	// footer
 	g := c.Glyphs()
-	fmt.Fprint(w, p.BrightYellow.Sprint(g.Favorite, " Favorite  "))
-	fmt.Fprint(w, p.BrightCyan.Sprint(g.Notes, " Notes  "))
-	fmt.Fprint(w, p.BrightMagenta.Sprint(g.Archive, " ArchiveURL  "))
-	fmt.Fprint(w, p.BrightRed.Sprint(g.Broken, " Broken  "))
-	fmt.Fprint(w, p.Cyan.Sprint(g.Inactive, " Inactive"))
-	fmt.Fprintln(w)
+	var sb strings.Builder
+	sb.WriteByte(' ')
+	fmt.Fprint(&sb, p.BrightYellow.Sprint(g.Favorite, " Favorite  "))
+	fmt.Fprint(&sb, p.BrightCyan.Sprint(g.Notes, " Notes  "))
+	fmt.Fprint(&sb, p.BrightMagenta.Sprint(g.Archive, " ArchiveURL  "))
+	fmt.Fprint(&sb, p.BrightRed.Sprint(g.Broken, " Broken  "))
+	fmt.Fprint(&sb, p.Blue.Sprint(g.Inactive, " Inactive"))
+	sb.WriteByte(' ')
+	fmt.Fprintln(w, txt.SpanCenter(width+footerOffset, sb.String(), p.Dim.Sprint(char)))
 }

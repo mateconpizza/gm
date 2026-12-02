@@ -220,7 +220,7 @@ func LoadFromMenu(ctx context.Context, app *application.App) error {
 	load := menu.NewKeymap().
 		WithBind(menu.KeyEnter).
 		WithDesc("load").
-		WithBecome(app.Command() + " --menu --db={1} --output=" + app.Menu.Format)
+		WithBecome(app.Command() + " --menu --db={1} --output=" + app.Menu.Format + " --color=" + app.Flags.ColorStr)
 
 	setDefault := menu.NewKeymap().
 		WithBind(menu.KeyCtrlS).

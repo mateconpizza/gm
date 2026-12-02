@@ -57,11 +57,11 @@ func defaultOpts() Options {
 		borderColor: nil,
 		text:        make([]string, 0),
 		icons: &Icons{
-			Error:    IconStyle{symbol: "✗"},
-			Info:     IconStyle{symbol: "i"},
-			Question: IconStyle{symbol: "?"},
-			Success:  IconStyle{symbol: "✓"},
-			Warning:  IconStyle{symbol: "!"},
+			Error:    IconStyle{symbol: "✗ "},
+			Info:     IconStyle{symbol: "i "},
+			Question: IconStyle{symbol: "? "},
+			Success:  IconStyle{symbol: "✓ "},
+			Warning:  IconStyle{symbol: "! "},
 		},
 	}
 }

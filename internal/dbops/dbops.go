@@ -402,6 +402,11 @@ func UnlockBackup(ctx context.Context, app *application.App, c *ui.Console) erro
 func LockBackup(ctx context.Context, app *application.App, c *ui.Console) error {
 	log := app.Logger().With("op", "lock-backup")
 
+	if !files.Exists(app.Path.Backup()) {
+		log.Error("path not found", "path", app.Path.Backup())
+		return db.ErrBackupNotFound
+	}
+
 	log.Debug("selecting backups to lock")
 
 	selected, err := NewBackupSelector(app).
@@ -612,6 +617,15 @@ func MigrationsStatus(ctx context.Context, r *db.SQLite, app *application.App, c
 }
 
 func BackupList(ctx context.Context, d *deps.Deps) error {
+	app, err := d.Application(ctx)
+	if err != nil {
+		return err
+	}
+
+	if !files.Exists(app.Path.Backup()) {
+		return db.ErrBackupNotFound
+	}
+
 	r, err := d.Repository()
 	if err != nil {
 		return err

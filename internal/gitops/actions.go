@@ -183,7 +183,7 @@ func StreamLog(ctx context.Context, g *git.Git, p *ansi.Palette) error {
 		PreProcessor: newHighlighter(p),
 	}
 
-	status, err := g.Output(ctx, "log", "--oneline", "--reverse")
+	status, err := g.Output(ctx, "log", "--oneline", "--reverse", "-80")
 	if err != nil {
 		return err
 	}

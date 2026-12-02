@@ -26,6 +26,7 @@ func NewRootCmd(app *application.App) *cobra.Command {
 		Use:          app.Cmd + " [query]",
 		Args:         cobra.MinimumNArgs(0),
 		Short:        strings.ToLower(app.Info.Short),
+		Long:         app.Info.Long,
 		SilenceUsage: true,
 		PersistentPreRunE: command.ChainHooks(
 			command.HookEnsureAppInitialize(app),
@@ -84,9 +85,7 @@ func rootCmdFunc(app *application.App) command.HookE {
 				case f.Field != "":
 					return printer.ByField(ctx, c, f.Field, bs) // TODO: experimental
 				case f.Preview != "":
-					return printer.MenuPreview(c, bs, f.Preview)
-				case f.Output == application.OutputFormat:
-					return printer.Records(ctx, c, bs)
+					return printer.MenuPreview(c, bs, f.Preview) // FIX: menu preview
 				default:
 					return printer.Display(ctx, c, f.Output, bs)
 				}

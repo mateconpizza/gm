@@ -4,6 +4,7 @@
 package port
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -353,9 +354,21 @@ func ToJSON(data any) ([]byte, error) {
 	return jsonData, nil
 }
 
+func ToYAML(data any) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := bookio.WriteYAML(&buf, &data); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
 // DeduplicateReport removes duplicate bookmarks and reports skipped entries to
 // the console.
 func DeduplicateReport(ctx context.Context, c *ui.Console, r storeReader, bs []*bookmark.Bookmark) ([]*bookmark.Bookmark, error) {
+	if len(bs) == 0 {
+		return bs, nil
+	}
+
 	const maxItemsToShow = 10
 
 	existing, err := r.All(ctx)
