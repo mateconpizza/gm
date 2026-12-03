@@ -23,8 +23,14 @@ import (
 	"github.com/mateconpizza/gm/pkg/db"
 )
 
+type FlagsBrowserImport struct {
+	Path string
+	Type string // gecko, blink
+	Args []string
+}
+
 // ImportFromBrowser imports bookmarks from a supported browser.
-func ImportFromBrowser(args []string) func(ctx context.Context, d *deps.Deps) error {
+func ImportFromBrowser(f *FlagsBrowserImport) func(ctx context.Context, d *deps.Deps) error {
 	return func(ctx context.Context, d *deps.Deps) error {
 		app, err := d.Application(ctx)
 		if err != nil {
@@ -33,7 +39,7 @@ func ImportFromBrowser(args []string) func(ctx context.Context, d *deps.Deps) er
 
 		log := app.Logger().With("op", "import-from-browser")
 
-		b, err := resolveBrowser(ctx, app, args, log)
+		b, err := resolveBrowser(ctx, app, f, log)
 		if err != nil {
 			return err
 		}
@@ -262,12 +268,12 @@ func selectProfiles(ctx context.Context, l *slog.Logger, app *application.App, c
 	return p, nil
 }
 
-func resolveBrowser(ctx context.Context, app *application.App, args []string, log *slog.Logger) (browser.Browser, error) {
+func resolveBrowser(ctx context.Context, app *application.App, f *FlagsBrowserImport, log *slog.Logger) (browser.Browser, error) {
 	var err error
-	b := newBrowser(app.Flags.Path, app.Flags.BrowserType, log)
+	b := newBrowser(f.Path, f.Type, log)
 
 	if b == nil {
-		b, err = chooseBrowser(ctx, app, args, log)
+		b, err = chooseBrowser(ctx, app, f.Args, log)
 		if err != nil {
 			return nil, err
 		}

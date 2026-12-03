@@ -9,13 +9,11 @@ var ColorOpt = []string{"auto", "always", "never"}
 
 type Flags struct {
 	// Actions
-	Menu        bool   // Menu mode
-	List        bool   // List items
-	Print       bool   // Print something
-	All         bool   // Include all items
-	Rename      string // Rename action
-	Configure   bool   // Configure action
-	BrowserType string // Browser type (gecko or blink)
+	Menu   bool   // Menu mode
+	List   bool   // List items
+	Print  bool   // Print something
+	All    bool   // Include all items
+	Rename string // Rename action
 
 	// Output format
 	Output  string // Output

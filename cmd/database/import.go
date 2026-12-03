@@ -10,6 +10,8 @@ import (
 	"github.com/mateconpizza/gm/internal/bookmark/port"
 	"github.com/mateconpizza/gm/internal/command"
 	"github.com/mateconpizza/gm/internal/deps"
+	"github.com/mateconpizza/gm/internal/sys/browser/blink"
+	"github.com/mateconpizza/gm/internal/sys/browser/gecko"
 )
 
 func newImportCmd(app *application.App) *cobra.Command {
@@ -61,14 +63,28 @@ func newImportFromBackupCmd(_ *application.App) *cobra.Command {
 	}
 }
 
-func newImportBrowserCmd(_ *application.App) *cobra.Command {
-	return &cobra.Command{
-		Use:   "browser",
-		Short: "import browser",
+func newImportBrowserCmd(app *application.App) *cobra.Command {
+	var f port.FlagsBrowserImport
+
+	opts := command.OptionsOf(gecko.Engine, blink.Engine)
+
+	c := &cobra.Command{
+		Use:     "browser",
+		Short:   "import from browser",
+		PreRunE: command.HookOptValidation("type", opts),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return command.Run(cmd.Context(), args, port.ImportFromBrowser(args))
+			f.Args = args
+			app.SetLogger(app.Logger().With("cmd", command.Slug(cmd)))
+			return command.Run(cmd.Context(), args, port.ImportFromBrowser(&f))
 		},
 	}
+
+	c.Flags().StringVarP(&f.Path, "path", "p", "", "browser path")
+	c.Flags().StringVarP(&f.Type, "type", "t", "", "browser type")
+	command.FlagCompletionNew(c, "type", opts)
+	c.MarkFlagsRequiredTogether("path", "type")
+
+	return c
 }
 
 func newImportHTMLCmd(app *application.App) *cobra.Command {
