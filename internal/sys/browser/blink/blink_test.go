@@ -3,6 +3,8 @@ package blink
 import (
 	"reflect"
 	"testing"
+
+	browserpath "github.com/mateconpizza/gm/internal/sys/browser/paths"
 )
 
 // generateChildren generates children for testing based in the JSON file.
@@ -197,5 +199,27 @@ func TestTraverseBmFolder(t *testing.T) {
 				t.Errorf("Expected: %v, got: %v", tt.expected, result)
 			}
 		})
+	}
+}
+
+func TestBlinkPaths(t *testing.T) {
+	t.Setenv("HOME", "/home/u") // so no t.Parallel here
+
+	want := "/home/u/.config/chromium/Local State"
+	got, err := browserpath.BlinkProfilePath(".config/chromium")
+	if err != nil {
+		t.Fatalf("BlinkProfilePath() unexpected error: %v", err)
+	}
+	if got != want {
+		t.Fatalf("BlinkProfilePath = %q; want %q", got, want)
+	}
+
+	want = "/home/u/.config/chromium/%s/Bookmarks"
+	got, err = browserpath.BlinkBookmarksPath(".config/chromium")
+	if err != nil {
+		t.Fatalf("BlinkBookmarksPath() unexpected error: %v", err)
+	}
+	if got != want {
+		t.Fatalf("BlinkBookmarksPath = %q; want %q", got, want)
 	}
 }
