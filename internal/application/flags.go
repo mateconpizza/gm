@@ -1,9 +1,6 @@
 package application
 
-import (
-	"strings"
-	"time"
-)
+import "strings"
 
 var ColorOpt = []string{"auto", "always", "never"}
 
@@ -18,7 +15,6 @@ type Flags struct {
 	// Output format
 	Output  string // Output
 	Field   string // Bookmarks fields
-	JSON    bool   // JSON output
 	Preview string // Menu preview
 	Sort    string // Sort by
 	Reverse bool   // Reverse output
@@ -27,16 +23,8 @@ type Flags struct {
 
 	// Filtering and pagination
 	Head int      // Head limit
-	Tags []string // Tags list to filter bookmarks
 	Tail int      // Tail limit
-
-	// Bookmark operations
-	Limit   int           // Limit to N
-	Year    int           // Year
-	Update  bool          // Update bookmarks
-	Title   string        // Bookmark's title
-	TagsStr string        // Bookmark's tags (tag1,tag2,...)
-	Timeout time.Duration // Timeout ops
+	Tags []string // Tags list to filter bookmarks
 
 	// Configuration and behavior
 	Color    bool   // Application color enable
@@ -46,14 +34,12 @@ type Flags struct {
 	Path     string // Custom database path
 	Verbose  int    // Verbose output level
 	Version  bool   // App version
+}
 
-	// git
-	Reinit bool // Reinitialize existing repository
-
-	// Export markdown
-	Type    string
-	Summary string
-	Glyphs  string
+func NewFlags() *Flags {
+	return &Flags{
+		ColorStr: "never",
+	}
 }
 
 // UseColor reports whether color output should be used.

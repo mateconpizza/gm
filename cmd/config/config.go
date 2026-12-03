@@ -35,8 +35,7 @@ func NewCmd(app *application.App) *cobra.Command {
   $ {cmd} config create --force
   $ {cmd} config edit
   $ {cmd} config view
-  $ {cmd} config --print
-  $ {cmd} config --json`),
+  $ {cmd} config --print`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if app.Flags.Print {
 				return showPathFile(os.Stdout, app.Path.ConfigFile())
@@ -90,23 +89,38 @@ func newViewCmd(app *application.App) *cobra.Command {
 		Use:     "view",
 		Short:   "view current configuration",
 		Aliases: []string{"v"},
+		Example: app.Example(`  $ {cmd} config view
+  $ {cmd} config view --format json
+  $ {cmd} config view -f yaml`),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if app.Flags.JSON {
+			switch app.Flags.Format {
+			case "json":
 				return cfgToJSON(app)
+			case "yaml":
+				return cfgToYAML(app)
+			default:
+				return printer.AppConfig(cmd.Context(), app, ui.NewDefaultConsole(app, app.Exit))
 			}
-			c := ui.NewDefaultConsole(app, app.Exit)
-			return printer.AppConfig(cmd.Context(), app, c)
 		},
 	}
-
-	c.Flags().BoolVarP(&app.Flags.JSON, "json", "j", false, "JSON output")
-
+	command.FlagsFormat(c, c.Flags(), app, "", command.OptionsOf("json", "yaml"))
+	command.HideFlag(c, "reverse", "force", "yes", "db")
 	return c
 }
 
 func cfgToJSON(app *application.App) error {
 	app.DBName = strings.TrimSuffix(app.DBName, ".db")
 	j, err := port.ToJSON(app)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stdout, string(j))
+	return nil
+}
+
+func cfgToYAML(app *application.App) error {
+	app.DBName = strings.TrimSuffix(app.DBName, ".db")
+	j, err := port.ToYAML(app)
 	if err != nil {
 		return err
 	}

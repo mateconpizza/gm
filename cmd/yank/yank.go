@@ -9,7 +9,6 @@ import (
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
 
@@ -27,13 +26,8 @@ func NewCmd(app *application.App) *cobra.Command {
 			return command.Execute(cmd.Context(), args, setupMenu(app), handler.Yank)
 		},
 	}
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagsFormat(c, app, "", command.OptionsOf("json", "yaml"))
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
+	command.FlagsFormat(c, c.Flags(), app, "", command.OptionsOf("json", "yaml"))
+	command.CommonFlags(c, c.Flags(), app)
 	return c
 }
 

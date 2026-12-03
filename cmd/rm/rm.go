@@ -9,8 +9,6 @@ import (
 	"github.com/mateconpizza/gm/internal/dbops"
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
-	"github.com/mateconpizza/gm/pkg/bookmark"
 )
 
 func NewCmd(app *application.App) *cobra.Command {
@@ -40,12 +38,8 @@ func NewCmd(app *application.App) *cobra.Command {
 			return command.Execute(cmd.Context(), args, m, handler.Remove)
 		},
 	}
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
+
+	command.CommonFlags(c, c.Flags(), app)
 
 	c.AddCommand(
 		newDatabaseRemoveCmd(app),

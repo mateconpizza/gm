@@ -88,7 +88,7 @@ func registerRootFlags(c *cobra.Command, app *application.App) {
 
 	// output colorization policy
 	g.StringVar(&app.Flags.ColorStr, "color", "auto", "colorize output: auto, always, never")
-	command.FlagCompletionNew(c, "color", command.OptionsOf(application.ColorOpt...))
+	command.FlagCompletion(c, "color", command.OptionsOf(application.ColorOpt...))
 
 	// non-interactive confirmation
 	g.BoolVarP(&app.Flags.Yes, "yes", "y", false, "assume yes")

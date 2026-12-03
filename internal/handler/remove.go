@@ -56,7 +56,8 @@ func Remove(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 		WithComment(" (ctrl-c to exit)").
 		Build().
 		Rowln().
-		Info("source: " + value(app.Path.DB()+"\n")).
+		Midln("source: " + value(app.Path.DB())).
+		Rowln().
 		Rowln().
 		Flush()
 

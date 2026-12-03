@@ -34,8 +34,12 @@ var EncryptionOpts = []StorageOpt{
 	{Type: string(enc.GPG), Desc: "Encrypt with GPG. Uses your existing keys"},
 }
 
+type Flags struct {
+	Reinit bool // Reinitialize existing repository
+}
+
 // Init initializes Git support and configures repository encryption.
-func Init(ctx context.Context, app *application.App, c *ui.Console) error {
+func Init(ctx context.Context, app *application.App, c *ui.Console, f *Flags) error {
 	p := c.Palette()
 
 	gm, err := app.Git.Manager()
@@ -43,13 +47,13 @@ func Init(ctx context.Context, app *application.App, c *ui.Console) error {
 		return err
 	}
 
-	if app.Flags.Reinit && gm.IsEnabled() {
+	if f.Reinit && gm.IsEnabled() {
 		if err := confirmReinit(ctx, gm, c); err != nil {
 			return err
 		}
 	}
 
-	if err := gm.Init(ctx, app.Flags.Reinit); err != nil {
+	if err := gm.Init(ctx, f.Reinit); err != nil {
 		if errors.Is(err, git.ErrGitInitialized) {
 			return fmt.Errorf("%w, use %s", err, p.BrightYellow.Wrap("git init --reinit", p.Italic))
 		}

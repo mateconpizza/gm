@@ -647,8 +647,7 @@ func BackupList(ctx context.Context, d *deps.Deps) error {
 		Build().
 		Rowln().
 		Midln(repo + info).
-		Rowln().
-		Flush()
+		Rowln()
 
 	bkDetail, err := repoBackupListDetail(ctx, d, true)
 	if err != nil {

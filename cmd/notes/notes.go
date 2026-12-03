@@ -14,7 +14,6 @@ import (
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/internal/ui/printer"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
@@ -64,12 +63,7 @@ func NewCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	g := c.PersistentFlags()
-	command.FlagMenu(c, g, app)
-	command.FlagQuery(c, g, app)
-	command.FlagOutput(c, c.Flags(), app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, g, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, g, app, command.NewOptions(bookmark.FilterAliases()))
+	command.CommonFlags(c, c.PersistentFlags(), app)
 	c.AddCommand(newEditNotesCmd(app))
 
 	return c

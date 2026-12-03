@@ -371,5 +371,5 @@ func (b *BannerConfig) Build() *frame.Frame {
 	return b.frame.
 		CustomFunc(header, title).
 		Ln().
-		Headerln(b.mutedtColor(b.subtitle))
+		Midln(b.mutedtColor(b.subtitle))
 }

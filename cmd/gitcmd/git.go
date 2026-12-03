@@ -95,6 +95,8 @@ func newPushCmd(app *application.App) *cobra.Command {
 
 // newInitRepoCmd initializes a new, empty Git repository.
 func newInitRepoCmd(app *application.App) *cobra.Command {
+	var f gitops.Flags
+
 	c := &cobra.Command{
 		Use:         "init",
 		Short:       "initialize a bookmarks repository",
@@ -111,7 +113,7 @@ func newInitRepoCmd(app *application.App) *cobra.Command {
 				log := app.Logger().With("cmd", command.Slug(cmd))
 
 				c := d.Console()
-				if err := gitops.Init(cmd.Context(), app, c); err != nil {
+				if err := gitops.Init(cmd.Context(), app, c, &f); err != nil {
 					return err
 				}
 
@@ -122,7 +124,7 @@ func newInitRepoCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	c.Flags().BoolVar(&app.Flags.Reinit, "reinit", false, "reinitialize existing repository")
+	c.Flags().BoolVar(&f.Reinit, "reinit", false, "reinitialize existing repository")
 	command.HideFlag(c, "db", "reverse")
 
 	return c

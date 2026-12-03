@@ -162,7 +162,7 @@ func promptOptions(color bool) []prompt.Option {
 	// plain: default text, gray selection
 	prefix, selectedBG, thumb := prompt.DefaultColor, prompt.DarkGray, prompt.DarkGray
 	if color {
-		prefix, selectedBG, thumb = prompt.Cyan, prompt.Blue, prompt.LightGray
+		prefix, selectedBG, thumb = prompt.Blue, prompt.Blue, prompt.LightGray
 	}
 
 	opts := []prompt.Option{
@@ -202,7 +202,7 @@ func promptOptions(color bool) []prompt.Option {
 
 	// only set with color, the plain case keeps go-prompt's default
 	if color {
-		opts = append(opts, prompt.OptionPreviewSuggestionTextColor(prompt.Cyan))
+		opts = append(opts, prompt.OptionPreviewSuggestionTextColor(prompt.Blue))
 	}
 
 	return opts

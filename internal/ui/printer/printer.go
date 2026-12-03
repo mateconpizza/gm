@@ -429,11 +429,12 @@ func RepoStats(ctx context.Context, d *deps.Deps, gitInfo GitInfoFunc) error {
 		return nil
 	}
 
-	if app.Flags.JSON {
+	if app.Flags.Format != "" {
 		r, err := d.Repository()
 		if err != nil {
 			return err
 		}
+
 		b, err := port.ToJSON(r)
 		if err != nil {
 			return err

@@ -15,7 +15,6 @@ import (
 	"github.com/mateconpizza/gm/internal/gitops"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookio"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 	"github.com/mateconpizza/gm/pkg/git"
@@ -38,7 +37,7 @@ func newExportCmd(app *application.App) *cobra.Command {
 
 	for _, newCmd := range cmds {
 		cmd := newCmd(app)
-		commonFlags(cmd, app)
+		command.CommonFlags(cmd, cmd.Flags(), app)
 		c.AddCommand(cmd)
 	}
 
@@ -99,13 +98,20 @@ func newExportCSVCmd(app *application.App) *cobra.Command {
 	return c
 }
 
+type flagsMarkdown struct {
+	Type, Summary, Glyphs string
+}
+
 func newExportMarkdownCmd(app *application.App) *cobra.Command {
+	var f flagsMarkdown
+
 	c := &cobra.Command{
 		Use:     "markdown [id|query]",
 		Short:   "export to Markdown",
 		Aliases: []string{"readme", "md"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			m := setupMenu(app, " export to Markdown ", app.Logger().With("op", "export-markdown"))
+
 			return command.Execute(cmd.Context(), args, m, func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 				r, err := d.Repository()
 				if err != nil {
@@ -120,8 +126,8 @@ func newExportMarkdownCmd(app *application.App) *cobra.Command {
 
 				app.Git.Readme = &git.Readme{
 					Enabled: true,
-					Glyphs:  app.Flags.Glyphs,
-					Summary: app.Flags.Summary,
+					Glyphs:  f.Glyphs,
+					Summary: f.Summary,
 				}
 
 				return gitops.NewReadmeFile(
@@ -134,7 +140,7 @@ func newExportMarkdownCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	flagsMarkdown(c, app)
+	registerMarkdownFlags(c, &f)
 
 	return c
 }
@@ -184,37 +190,28 @@ func setupMenu(app *application.App, label string, l *slog.Logger) *menu.Menu[*b
 	)
 }
 
-func flagsMarkdown(c *cobra.Command, app *application.App) {
+func registerMarkdownFlags(c *cobra.Command, fm *flagsMarkdown) {
 	f := c.Flags()
 	fn := func(s []string) string { return command.WrapAtWidth(s, 60) }
 
-	m := command.OptionsOf(bookio.SupportedSummary...)
-	f.StringVarP(&app.Flags.Summary, "summary", "S", bookio.DefaultSummary, fn(m.Names()))
-	command.FlagCompletionNew(c, "summary", m)
+	s := command.OptionsOf(bookio.SupportedSummary...)
+	f.StringVarP(&fm.Summary, "summary", "S", bookio.DefaultSummary, fn(s.Names()))
+	command.FlagCompletion(c, "summary", s)
 
 	g := command.OptionsOf(bookio.SupportedGlyphs...)
-	f.StringVarP(&app.Flags.Glyphs, "glyphs", "g", bookio.DefaultGlyphs, fn(g.Names()))
-	command.FlagCompletionNew(c, "glyphs", g)
+	f.StringVarP(&fm.Glyphs, "glyphs", "g", bookio.DefaultGlyphs, fn(g.Names()))
+	command.FlagCompletion(c, "glyphs", g)
 
 	t := command.OptionsOf(bookio.SupportedTypes...)
-	f.StringVar(&app.Flags.Type, "type", bookio.DefaultType, "")
-	command.FlagCompletionNew(c, "type", t)
+	f.StringVar(&fm.Type, "type", bookio.DefaultType, "")
+	command.FlagCompletion(c, "type", t)
 	_ = f.MarkHidden("type")
 
 	command.HideFlag(c, "force", "yes")
 
 	c.PreRunE = command.ChainHooks(
-		command.HookOptValidation("summary", m),
+		command.HookOptValidation("summary", s),
 		command.HookOptValidation("glyphs", g),
 		command.HookOptValidation("type", t),
 	)
-}
-
-func commonFlags(c *cobra.Command, app *application.App) {
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
 }

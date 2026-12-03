@@ -11,7 +11,9 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/mateconpizza/gm/internal/application"
+	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/internal/ui/txt"
+	"github.com/mateconpizza/gm/pkg/bookmark"
 	"github.com/mateconpizza/gm/pkg/db"
 )
 
@@ -48,7 +50,7 @@ global:
 
 func FlagOutput(c *cobra.Command, f *pflag.FlagSet, app *application.App, def string, opts Options) {
 	f.StringVarP(&app.Flags.Output, "output", "o", def, WrapAtWidth(opts.Names(), 60))
-	FlagCompletionNew(c, "output", opts)
+	FlagCompletion(c, "output", opts)
 	PrependHookE(c, HookFlagValidation("output", opts.Names()))
 }
 
@@ -77,38 +79,49 @@ func FlagDatabase(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
 		base := filepath.Base(f)
 		dbs = append(dbs, strings.TrimSuffix(base, ".db"))
 	}
-	FlagCompletionNew(c, "db", OptionsOf(dbs...))
+	FlagCompletion(c, "db", OptionsOf(dbs...))
 }
 
 func FlagQuery(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	f.SortFlags = false
 	f.StringSliceVarP(&app.Flags.Tags, "tag", "t", nil, "filter by tag(s)")
 	f.IntVarP(&app.Flags.Head, "head", "H", 0, "limit to first N bookmarks")
 	f.IntVarP(&app.Flags.Tail, "tail", "T", 0, "limit to last N bookmarks")
-	FlagCompletion(c, "tag", tagFetcher(app))
+	FlagCompletionFunc(c, "tag", tagFetcher(app))
 }
 
-func FlagsFormat(c *cobra.Command, app *application.App, def string, opts Options) {
-	c.Flags().StringVarP(&app.Flags.Format, "format", "f", def, WrapAtWidth(opts.Names(), 60))
-	FlagCompletionNew(c, "format", opts)
+func FlagsFormat(c *cobra.Command, f *pflag.FlagSet, app *application.App, def string, opts Options) {
+	f.SortFlags = false
+	f.StringVarP(&app.Flags.Format, "format", "f", def, WrapAtWidth(opts.Names(), 60))
+	FlagCompletion(c, "format", opts)
 	PrependHookE(c, HookOptValidation("format", opts))
 }
 
 func FlagMenu(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	f.SortFlags = false
 	f.BoolVarP(&app.Flags.Menu, "menu", "m", false, "select interactively")
 }
 
 func FlagSort(c *cobra.Command, f *pflag.FlagSet, app *application.App, opts Options) {
+	f.SortFlags = false
 	f.StringVarP(&app.Flags.Sort, "sort", "s", "", WrapAtWidth(opts.Names(), 60))
-	FlagCompletion(c, "sort", func(cmd *cobra.Command) ([]string, error) {
-		return opts.Names(), nil
-	})
+	FlagCompletion(c, "sort", opts)
 	PrependHookE(c, HookOptValidation("sort", opts))
 }
 
 func FlagFilter(c *cobra.Command, f *pflag.FlagSet, app *application.App, opts Options) {
+	f.SortFlags = false
 	f.StringVarP(&app.Flags.Filter, "filter", "F", "", WrapAtWidth(opts.Names(), 120))
-	FlagCompletionNew(c, "filter", opts)
+	FlagCompletion(c, "filter", opts)
 	PrependHookE(c, HookOptValidation("filter", opts))
+}
+
+func CommonFlags(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	FlagMenu(c, f, app)
+	FlagOutput(c, f, app, app.Format(), OptionsOf(formatter.Formatters()...))
+	FlagQuery(c, f, app)
+	FlagSort(c, f, app, NewOptions(bookmark.SortAliases()))
+	FlagFilter(c, f, app, NewOptions(bookmark.FilterAliases()))
 }
 
 func TemplateHasFlags(c *cobra.Command) bool {
@@ -199,22 +212,9 @@ func HideFlag(c *cobra.Command, names ...string) {
 // FlagItemsFetcher returns completion candidates computed at completion time.
 type FlagItemsFetcher func(cmd *cobra.Command) ([]string, error)
 
-func FlagCompletion(c *cobra.Command, flag string, fetch FlagItemsFetcher) {
-	_ = c.RegisterFlagCompletionFunc(
-		flag,
-		func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-			items, err := fetch(cmd)
-			if err != nil {
-				return nil, cobra.ShellCompDirectiveError
-			}
-			return items, cobra.ShellCompDirectiveNoFileComp
-		},
-	)
-}
-
-// FlagCompletionNew registers completion for a single-value flag from opts.
+// FlagCompletion registers completion for a single-value flag from opts.
 // Only canonical names are offered, so aliases don't clutter the list.
-func FlagCompletionNew(c *cobra.Command, flag string, opts Options) {
+func FlagCompletion(c *cobra.Command, flag string, opts Options) {
 	_ = c.RegisterFlagCompletionFunc(
 		flag,
 		func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {

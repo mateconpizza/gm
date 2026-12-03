@@ -12,7 +12,6 @@ import (
 	"github.com/mateconpizza/gm/internal/command"
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
 
@@ -39,13 +38,8 @@ func NewCheckCmd(app *application.App) *cobra.Command {
 
 	g := c.PersistentFlags()
 	g.StringVarP(&app.Flags.Field, "code", "c", "", "filter status code: "+strings.Join(fields, ", "))
-	command.FlagCompletionNew(c, "code", command.OptionsOf(fields...))
-
-	command.FlagMenu(c, g, app)
-	command.FlagQuery(c, g, app)
-	command.FlagOutput(c, g, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, g, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, g, app, command.NewOptions(bookmark.FilterAliases()))
+	command.FlagCompletion(c, "code", command.OptionsOf(fields...))
+	command.CommonFlags(c, g, app)
 
 	c.AddCommand(newUpdateCmd(app))
 
@@ -84,10 +78,7 @@ func NewStatusCmd(app *application.App) *cobra.Command {
 
 	fields := []string{"200", "300", "400", "500"}
 	c.Flags().StringVarP(&app.Flags.Field, "code", "c", "", "filter status code: "+strings.Join(fields, ", "))
-
-	command.FlagCompletion(c, "code", func(cmd *cobra.Command) ([]string, error) {
-		return fields, nil
-	})
+	command.FlagCompletion(c, "code", command.OptionsOf(fields...))
 
 	return c
 }

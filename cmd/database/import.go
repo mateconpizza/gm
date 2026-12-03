@@ -81,7 +81,7 @@ func newImportBrowserCmd(app *application.App) *cobra.Command {
 
 	c.Flags().StringVarP(&f.Path, "path", "p", "", "browser path")
 	c.Flags().StringVarP(&f.Type, "type", "t", "", "browser type")
-	command.FlagCompletionNew(c, "type", opts)
+	command.FlagCompletion(c, "type", opts)
 	c.MarkFlagsRequiredTogether("path", "type")
 
 	return c

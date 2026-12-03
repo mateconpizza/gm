@@ -41,7 +41,7 @@ func Info(ctx context.Context, d *deps.Deps) (string, error) {
 	}
 
 	f.Reset().
-		HeaderCln(p.Red.With(p.Bold).Sprint, p.Red.Wrap("git:", p.Italic))
+		MidCln(p.Red.With(p.Bold).Sprint, p.Red.Wrap("git:", p.Italic))
 
 	gr := gm.NewRepo(r.BaseName())
 	sum, err := gr.Summary()

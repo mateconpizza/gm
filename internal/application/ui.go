@@ -28,10 +28,10 @@ func NewUI() *UI {
 	}
 }
 
-func (u *UI) WithFormatter(f formatter.Formatter) *UI {
-	u.formatter = f
-	return u
-}
+func (u *UI) Formatter() formatter.Formatter     { return u.formatter }
+func (u *UI) SetFormatter(f formatter.Formatter) { u.formatter = f }
+func (u *UI) Glyphs() *formatter.Glyphs          { return u.glyphs }
+func (u *UI) SetGlyphs(g *formatter.Glyphs)      { u.glyphs = g }
 
 func (u *UI) WithGlyphs(g *formatter.Glyphs) *UI {
 	u.glyphs = g

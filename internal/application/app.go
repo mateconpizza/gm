@@ -95,10 +95,7 @@ func New(opts ...Option) *App {
 			Home:   EnvHome,
 			Editor: EnvEditor,
 		},
-		Flags: &Flags{
-			ColorStr: "never",
-			Color:    false,
-		},
+		Flags: NewFlags(),
 		Git: git.NewConfig(
 			git.WithConfigGlyphs(bookio.DefaultGlyphs),
 			git.WithConfigSummary(bookio.DefaultSummary),
@@ -361,7 +358,6 @@ func (app *App) Databases() []string {
 func WithHomePath(path string) Option     { return func(a *App) { a.Path.Data = path } }
 func WithDatabasePath(path string) Option { return func(a *App) { a.Path.Database = path } }
 func WithDBName(s string) Option          { return func(a *App) { a.DBName = s } }
-func WithUI(u *UI) Option                 { return func(a *App) { a.UI = u } }
 func WithLogger(l *slog.Logger) Option    { return func(a *App) { a.logger = l } }
 func WithGit(g *git.Config) Option        { return func(a *App) { a.Git = g } }
 

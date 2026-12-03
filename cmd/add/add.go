@@ -18,24 +18,30 @@ import (
 	"github.com/mateconpizza/gm/pkg/db"
 )
 
+type flags struct {
+	Title, Tags string
+}
+
 func NewCmd(app *application.App) *cobra.Command {
+	var f flags
+
 	c := &cobra.Command{
 		Use:     "new",
 		Short:   "new bookmark",
 		Aliases: []string{"add"},
 		Example: app.Example(`  $ {cmd} new
   $ {cmd} add <URL>
-  $ {cmd} new <URL> --title <title>
-  $ {cmd} new <URL> --title <title> --tags <golang,awesome>`),
+  $ {cmd} new <URL> --title title
+  $ {cmd} new <URL> --title title --tags golang,awesome`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return command.Run(cmd.Context(), args, func(ctx context.Context, d *deps.Deps) error {
-				return handler.AddBookmark(cmd.Context(), d, args)
+				return handler.AddBookmark(cmd.Context(), d, args, f.Title, f.Tags)
 			})
 		},
 	}
 	c.Flags().SortFlags = false
-	c.Flags().StringVar(&app.Flags.Title, "title", "", "bookmark title")
-	c.Flags().StringVar(&app.Flags.TagsStr, "tags", "", "bookmark tags")
+	c.Flags().StringVar(&f.Title, "title", "", "bookmark title")
+	c.Flags().StringVar(&f.Tags, "tags", "", "bookmark tags")
 	command.HideFlag(c, "reverse")
 	c.AddCommand(
 		newAddDatabase(app),
