@@ -19,6 +19,7 @@ import (
 	files "github.com/mateconpizza/gofiles"
 	yaml "gopkg.in/yaml.v3"
 
+	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/dbops"
 	"github.com/mateconpizza/gm/internal/deps"
 	"github.com/mateconpizza/gm/internal/picker"
@@ -100,6 +101,7 @@ func ImportFromBackup(ctx context.Context, d *deps.Deps) error {
 	p := fm.Menu.Placeholder()
 	m := picker.New[*bookmark.Bookmark](
 		app,
+		menu.WithLogger(log),
 		menu.WithHeader("select record/s to import from '"+srcRepo.Name()+"'"),
 		menu.WithInterruptFn(c.Term().InterruptFn()),
 		menu.WithMultiSelection(),
@@ -132,7 +134,7 @@ func ImportFromDatabasePath(ctx context.Context, d *deps.Deps, path string) erro
 		return err
 	}
 
-	return importPipeline(ctx, d, "from database file", path, bs)
+	return importPipeline(ctx, d, "database", path, bs)
 }
 
 // ImportFromHTML import bookmarks from HTML Netscape file.
@@ -148,7 +150,7 @@ func ImportFromHTML(ctx context.Context, d *deps.Deps, path string) error {
 		return err
 	}
 
-	return importPipeline(ctx, d, "from HTML", path, bs)
+	return importPipeline(ctx, d, "HTML", path, bs)
 }
 
 func ImportFromJSON(ctx context.Context, d *deps.Deps, path string) error {
@@ -163,7 +165,7 @@ func ImportFromJSON(ctx context.Context, d *deps.Deps, path string) error {
 		return err
 	}
 
-	return importPipeline(ctx, d, "from JSON", path, bs)
+	return importPipeline(ctx, d, "JSON", path, bs)
 }
 
 func ImportFromCSV(ctx context.Context, d *deps.Deps, path string) error {
@@ -181,7 +183,7 @@ func ImportFromCSV(ctx context.Context, d *deps.Deps, path string) error {
 	}
 	log.Debug("read bookmarks", "file", filepath.Base(path), "count", len(bs))
 
-	return importPipeline(ctx, d, "from CSV", path, bs)
+	return importPipeline(ctx, d, "CSV", path, bs)
 }
 
 func WriteYAML(w io.Writer, bs []*bookmark.Bookmark) error {
@@ -216,13 +218,15 @@ func importPipeline(ctx context.Context, d *deps.Deps, source, from string, bs [
 
 	log := app.Logger().With(
 		"op", "import-pipeline",
-		"source", source,
+		"origin", strings.ToLower(source),
 		"from", filepath.Base(from),
 		"db", r.Name(),
 	)
 	log.Debug("starting import", "found", len(bs))
 
-	printImportHeader(c, source, r.Fullpath(), from, len(bs))
+	if err := printImportHeader(ctx, c, "from "+source, r.Fullpath(), from, len(bs)); err != nil {
+		return err
+	}
 
 	deduplicated, err := DeduplicateReport(ctx, c, r, bs)
 	if err != nil {
@@ -239,6 +243,9 @@ func importPipeline(ctx context.Context, d *deps.Deps, source, from string, bs [
 	if !app.Flags.Force && !app.Flags.Yes {
 		deduplicated, err = promptImportSelection(ctx, d, deduplicated, log)
 		if err != nil {
+			if errors.Is(err, menu.ErrActionAborted) {
+				return app.Abort()
+			}
 			return err
 		}
 	} else {
@@ -253,7 +260,10 @@ func importPipeline(ctx context.Context, d *deps.Deps, source, from string, bs [
 	return c.Print(ctx, c.SuccessMesg("imported ", len(deduplicated), " bookmarks\n"))
 }
 
-func printImportHeader(c *ui.Console, header, fromName, toName string, n int) {
+func printImportHeader(ctx context.Context, c *ui.Console, header, fromName, toName string, n int) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	p := c.Palette()
 	bs := p.BrightGreen.With(p.Bold).Sprint("found") +
 		p.Italic.Sprintf(" %d bookmarks found\n", n)
@@ -276,6 +286,8 @@ func printImportHeader(c *ui.Console, header, fromName, toName string, n int) {
 		Rowln().
 		Info(bs).
 		Flush()
+
+	return nil
 }
 
 // promptImportSelection runs the interactive action loop.
@@ -289,7 +301,6 @@ func promptImportSelection(ctx context.Context, d *deps.Deps, bs []*bookmark.Boo
 		return nil, err
 	}
 
-	log := logger.With("fn", "import-prompt")
 	c := d.Console()
 
 	for {
@@ -309,34 +320,20 @@ func promptImportSelection(ctx context.Context, d *deps.Deps, bs []*bookmark.Boo
 			return nil, err
 		}
 
-		log.Debug("option chosen", "option", opt, "count", n)
+		logger.Debug("option chosen", "option", opt, "count", n)
 
 		switch strings.ToLower(opt) {
 		case "no":
 			return nil, app.Abort()
 
 		case "select":
-			fm := app.Formatter()
-			fm.Menu.Opts = append(
-				fm.Menu.Opts,
-				menu.WithHeader("select record/s to import"),
-				menu.WithInterruptFn(c.Term().InterruptFn()),
-				menu.WithMultiSelection(),
-				menu.WithKeybinds(menu.KeymapToggleAll()),
-				menu.WithHeaderKeymaps(),
-			)
-
-			m := picker.New[*bookmark.Bookmark](app, fm.Menu.Opts...)
-			m.SetFormatter(func(b *bookmark.Bookmark) string {
-				return fm.Render(c, b)
-			})
-
+			m := setupImportMenu(app, logger, c)
 			before := len(bs)
 			bs, err = m.Select(ctx, bs)
 			if err != nil {
 				return nil, err
 			}
-			log.Debug("selection narrowed", "before", before, "after", len(bs))
+			logger.Debug("selection narrowed", "before", before, "after", len(bs))
 
 		case "yes":
 			return bs, nil
@@ -410,7 +407,7 @@ func database(ctx context.Context, d *deps.Deps, srcDB storeReader, logger *slog
 		return fmt.Errorf("failed to get config: %w", err)
 	}
 
-	log := logger.With("fn", "import-from-database", "src", srcDB.Name())
+	log := logger.With("op", "import-from-database", "src", srcDB.Name())
 
 	bs, err := srcDB.All(ctx)
 	if err != nil {
@@ -449,7 +446,7 @@ func database(ctx context.Context, d *deps.Deps, srcDB storeReader, logger *slog
 	}
 	log.Debug("records selected", "before", n, "after", len(bs))
 
-	return importPipeline(ctx, d, "from database", srcDB.Name(), bs)
+	return importPipeline(ctx, d, "database", srcDB.Name(), bs)
 }
 
 // importBookmarksFromBackup imports bookmarks from a backup.
@@ -472,7 +469,7 @@ func importBookmarksFromBackup(ctx context.Context, d *deps.Deps, srcDB storeRea
 	}
 	log.Debug("records selected", "before", n, "after", len(bs))
 
-	return importPipeline(ctx, d, "from backup", srcDB.Name(), bs)
+	return importPipeline(ctx, d, "backup", srcDB.Name(), bs)
 }
 
 // fnLog returns the app logger scoped to fn. It never fails, so callers that
@@ -482,5 +479,24 @@ func fnLog(ctx context.Context, d *deps.Deps, fn string) *slog.Logger {
 	if app, err := d.Application(ctx); err == nil {
 		l = app.Logger()
 	}
-	return l.With("fn", fn)
+	return l.With("op", fn)
+}
+
+func setupImportMenu(app *application.App, logger *slog.Logger, c *ui.Console) *menu.Menu[*bookmark.Bookmark] {
+	fm, _ := formatter.New(formatter.OnelineImport)
+	fm.Menu.Opts = append(
+		fm.Menu.Opts,
+		menu.WithLogger(logger.With("stage", "import-selection")),
+		menu.WithHeader("select record/s to import"),
+		menu.WithMultiSelection(),
+		menu.WithKeybinds(menu.KeymapToggleAll()),
+		menu.WithHeaderKeymaps(),
+	)
+
+	m := picker.New[*bookmark.Bookmark](app, fm.Menu.Opts...)
+	m.SetFormatter(func(b *bookmark.Bookmark) string {
+		return fm.Render(c, b)
+	})
+
+	return m
 }

@@ -8,30 +8,42 @@ import (
 
 // genGeckoProfilePath generates the file path to the Gecko-based browser's
 // profile configuration on macOS.
-func genGeckoProfilePath(p string) string {
-	h, _ := resolveDarwinSupportPath(p)
-	return filepath.Join(h, p, gecko.profiles)
+func genGeckoProfilePath(p string) (string, error) {
+	h, err := resolveDarwinSupportPath(p)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(h, p, gecko.profiles), nil
 }
 
 // genGeckoBookmarksPath generates the file path to the Gecko-based browser's
 // bookmarks database on macOS.
-func genGeckoBookmarksPath(p string) string {
-	h, _ := resolveDarwinSupportPath(p)
-	return filepath.Join(h, p, "%s", gecko.bookmarks)
+func genGeckoBookmarksPath(p string) (string, error) {
+	h, err := resolveDarwinSupportPath(p)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(h, p, "%s", gecko.bookmarks), nil
 }
 
 // genBlinkBookmarksPath generates the file path to the Blink-based browser's
 // bookmarks file on macOS.
-func genBlinkBookmarksPath(p string) string {
-	h, _ := resolveDarwinSupportPath(p)
-	return filepath.Join(h, p, "%s", blink.bookmarks)
+func genBlinkBookmarksPath(p string) (string, error) {
+	h, err := resolveDarwinSupportPath(p)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(h, p, "%s", blink.bookmarks), nil
 }
 
 // genBlinkProfilePath generates the file path to the Blink-based browser's
 // profile configuration on macOS.
-func genBlinkProfilePath(p string) string {
-	h, _ := resolveDarwinSupportPath(p)
-	return filepath.Join(h, p, blink.profiles)
+func genBlinkProfilePath(p string) (string, error) {
+	h, err := resolveDarwinSupportPath(p)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(h, p, blink.profiles), nil
 }
 
 func resolveDarwinSupportPath(p string) (string, error) {
@@ -45,15 +57,4 @@ func resolveDarwinSupportPath(p string) (string, error) {
 	}
 
 	return filepath.Join(home, "Library", "Application Support", p), nil
-}
-
-
-func PavelProfile(p string) string {
-	h, _ := resolveDarwinSupportPath(p)
-	return filepath.Join(h, p, gecko.profiles)
-}
-
-func PavelBookmarks(p string) string {
-	h, _ := resolveDarwinSupportPath(p)
-	return filepath.Join(h, p, "%s", gecko.bookmarks)
 }

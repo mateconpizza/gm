@@ -6,23 +6,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
-	"maps"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/jmoiron/sqlx"
-	menu "github.com/mateconpizza/go-fzf"
 	files "github.com/mateconpizza/gofiles"
 	"github.com/mateconpizza/rotato"
 	ini "gopkg.in/ini.v1"
 
-	"github.com/mateconpizza/gm/internal/application"
 	"github.com/mateconpizza/gm/internal/sys/browser"
 	browserpath "github.com/mateconpizza/gm/internal/sys/browser/paths"
-	"github.com/mateconpizza/gm/internal/ui"
 	"github.com/mateconpizza/gm/internal/ui/txt"
 	"github.com/mateconpizza/gm/pkg/ansi"
 	"github.com/mateconpizza/gm/pkg/bookmark"
@@ -35,9 +32,9 @@ var (
 	ErrDatabaseLocked          = errors.New("database is locked")
 )
 
-const Gecko browser.Engine = "gecko"
+const Engine string = "gecko"
 
-var _ browser.Browser = (*GeckoBrowser)(nil)
+var _ browser.Browser = (*Browser)(nil)
 
 var ignoredPrefixes = []string{
 	"about:",
@@ -49,148 +46,134 @@ var ignoredPrefixes = []string{
 	"moz-extension://",
 }
 
-var Supported = []browser.Supported{
-	{Browser: New("Firefox")},
-	{Browser: New("Zen")},
-	{Browser: New("Waterfox")},
-}
-
-var geckoBrowserPaths = map[string]Paths{
-	"Firefox": {
-		profiles: []string{
-			browserpath.GeckoProfilePath(".mozilla/firefox"),
-			browserpath.GeckoProfilePath(".config/mozilla/firefox"),
-		},
-		bookmarks: []string{
-			browserpath.GeckoBookmarkPath(".mozilla/firefox"),
-			browserpath.GeckoBookmarkPath(".config/mozilla/firefox"),
+var Specs = []browser.Spec{
+	{
+		Name: "Firefox",
+		Dirs: []string{
+			".mozilla/firefox",
+			".config/mozilla/firefox",
+			browserpath.FlatpakHome("org.mozilla.firefox", ".mozilla/firefox"),
+			browserpath.SnapCommon("firefox", ".mozilla/firefox"),
 		},
 	},
-	"Zen": {
-		profiles: []string{
-			browserpath.GeckoProfilePath(".zen"),
-			browserpath.GeckoProfilePath(".config/zen"),
-		},
-		bookmarks: []string{
-			browserpath.GeckoBookmarkPath(".zen"),
-			browserpath.GeckoBookmarkPath(".config/zen"),
+	{
+		Name: "Zen",
+		Dirs: []string{
+			".zen",
+			".config/zen",
+			browserpath.FlatpakHome("app.zen_browser.zen", ".zen"),
 		},
 	},
-	"Waterfox": {
-		profiles: []string{
-			browserpath.GeckoProfilePath(".waterfox"),
-			browserpath.GeckoProfilePath(".config/waterfox"),
+	{
+		Name: "Waterfox",
+		Dirs: []string{
+			".waterfox",
+			".config/waterfox",
+			browserpath.FlatpakHome("net.waterfox.waterfox", ".waterfox"),
 		},
-		bookmarks: []string{
-			browserpath.GeckoBookmarkPath(".waterfox"),
-			browserpath.GeckoBookmarkPath(".config/waterfox"),
+	},
+	{
+		Name: "LibreWolf",
+		Dirs: []string{
+			".librewolf",
+			".config/librewolf/librewolf",
+			browserpath.FlatpakHome("io.gitlab.librewolf-community", ".librewolf"),
+		},
+	},
+	{
+		Name: "Floorp",
+		Dirs: []string{
+			".floorp",
+			".config/floorp",
+			browserpath.FlatpakHome("one.ablaze.floorp", ".floorp"),
+		},
+	},
+	{
+		Name: "Mullvad",
+		Dirs: []string{
+			".mullvad-browser",
+			".config/mullvad-browser",
+			".var/app/net.mullvad.MullvadBrowser/.mullvad-browser",
+		},
+	},
+	{
+		Name: "Tor Browser",
+		Dirs: []string{
+			".tor-browser",
+			".local/share/torbrowser",
+			".local/share/torbrowser/tbb/x86_64/tor-browser/Browser/TorBrowser/Data/Browser",
+		},
+	},
+	{
+		Name: "Pale Moon",
+		Dirs: []string{
+			".moonchild productions/pale moon",
+			".config/palemoon",
+		},
+	},
+	{
+		Name: "Basilisk",
+		Dirs: []string{
+			".basilisk",
+			".config/basilisk",
+			".basilisk-dev/basilisk",
+			".config/basilisk-dev/basilisk",
 		},
 	},
 }
 
-func Register(name, path string) *GeckoBrowser {
-	name = txt.Capitalize(name)
-
-	p := Paths{
-		profiles: []string{
-			browserpath.GeckoProfilePath(path),
-		},
-		bookmarks: []string{
-			browserpath.GeckoBookmarkPath(path),
-		},
+// Defaults returns the built-in Gecko browsers.
+func Defaults() []browser.Browser {
+	bs := make([]browser.Browser, 0, len(Specs))
+	for _, s := range Specs {
+		bs = append(bs, New(s.Name, s.Dirs...))
 	}
+	return bs
+}
 
-	geckoBrowserPaths[name] = p
-	return &GeckoBrowser{
-		name:  name,
-		paths: p,
+// Custom returns a Gecko browser installed in a non-standard directory.
+func Custom(name, dir string) *Browser { return New(txt.Capitalize(name), dir) }
+
+type Browser struct {
+	name    string
+	dirs    []string
+	manager *browser.Manager
+	logger  *slog.Logger
+}
+
+func New(name string, dirs ...string) *Browser {
+	return &Browser{
+		name: name,
+		dirs: dirs,
+		manager: browser.NewManager(
+			browser.WithExtractor(profileExtractor),
+			browser.WithProcessor(profileProcessor),
+		),
 	}
 }
 
-type Paths struct {
-	profiles  []string
-	bookmarks []string
-}
+func (b *Browser) Name() string             { return b.name }
+func (b *Browser) String() string           { return ansi.BrightRed.Sprint(b.name) }
+func (b *Browser) Engine() string           { return Engine }
+func (b *Browser) SetLogger(l *slog.Logger) { b.logger = l.With("cmp", "gecko") }
 
-type GeckoBrowser struct {
-	name  string
-	paths Paths
-}
+func (b *Browser) Profiles(ctx context.Context) ([]*browser.Profile, error) {
+	log := b.log().With("stage", "profile-list")
 
-func New(name string) *GeckoBrowser {
-	return &GeckoBrowser{name: name}
-}
-
-func (b *GeckoBrowser) Name() string           { return b.name }
-func (b *GeckoBrowser) String() string         { return ansi.BrightRed.Sprint(b.name) }
-func (b *GeckoBrowser) Engine() browser.Engine { return Gecko }
-
-func (b *GeckoBrowser) LoadPaths(l *slog.Logger) error {
-	log := l.With("cmp", "gecko", "fn", "load-paths", "browser", b.name)
-	log.Debug("loading browser paths")
-
-	p, ok := geckoBrowserPaths[b.name]
-	if !ok {
-		err := fmt.Errorf("%w: %q", browser.ErrUnsupported, b.name)
-		log.Warn("unsupported browser", "error", err)
-		return err
-	}
-	b.paths = p
-	log.Debug("browser paths loaded")
-	return nil
-}
-
-func (b *GeckoBrowser) Import(ctx context.Context, l *slog.Logger, m *menu.Menu[string], c *ui.Console) ([]*bookmark.Bookmark, error) {
-	log := l.With("cmp", "gecko", "fn", "import")
-
-	profilesPath, bookmarksPath := b.processPaths()
-
-	if profilesPath == "" {
-		log.Error("profiles path is empty")
-		return nil, fmt.Errorf("%w: profiles filepath: empty", ErrBrowserConfigPathNotSet)
-	}
-
-	if bookmarksPath == "" {
-		log.Error("bookmarks path is empty")
-		return nil, fmt.Errorf("%w: bookmarks filepath: empty", ErrBrowserConfigPathNotSet)
-	}
-
-	if !files.Exists(profilesPath) {
-		log.Warn("browser profiles configuration not found")
-		return nil, fmt.Errorf("%w: %q", os.ErrNotExist, profilesPath)
-	}
-
-	profiles, err := allProfiles(profilesPath, l)
+	profilesPath, bookmarksPath, err := b.resolve()
 	if err != nil {
+		log.Error("processing-path", "error", err)
 		return nil, err
 	}
 
-	p := c.Palette()
-	c.Frame().
-		Header(p.Yellow.Wrap(b.Name(), p.Bold)).
-		Textln(p.Dim.Wrap(fmt.Sprintf(" (%d profiles found)", len(profiles)), p.Italic)).
-		Rowln().
-		Flush()
-
-	n := len(profiles)
-	log.Debug("browser profiles discovered", "count", n)
-
-	if n == 0 {
-		log.Debug("no browser profiles found")
-		return nil, nil
+	m := b.manager
+	profiles, err := m.Extractor(b.log(), profilesPath)
+	if err != nil {
+		log.Error("profile-extractor", "error", err)
+		return nil, err
 	}
 
-	if n > 1 {
-		profiles, err = profileSelection(ctx, log, m, c, profiles)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	var bs []*bookmark.Bookmark
 	processed, skipped := 0, 0
-
-	profileLog := l.With("cmp", "gecko", "stage", "process-profile")
 
 	for name, hash := range profiles {
 		if err := ctx.Err(); err != nil {
@@ -202,8 +185,8 @@ func (b *GeckoBrowser) Import(ctx context.Context, l *slog.Logger, m *menu.Menu[
 			return nil, err
 		}
 
-		profile := browser.NewProfile(name, fmt.Sprintf(bookmarksPath, hash), b.Name(), b.Engine())
-		if err := processProfile(ctx, profileLog, c, profile); err != nil {
+		prof := m.New(name, hash, fmt.Sprintf(bookmarksPath, hash), b.Name(), b.Engine())
+		if err := m.Processor(ctx, log, prof); err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
 				log.Error("failed to process browser profile",
 					"profile", name,
@@ -218,56 +201,55 @@ func (b *GeckoBrowser) Import(ctx context.Context, l *slog.Logger, m *menu.Menu[
 				"reason", "bookmarks database not found",
 			)
 
-			c.Term().ClearLine(1)
-
-			pf := p.Italic.Wrap(profile.Name+":", p.Bold)
-			skip := p.BrightYellow.Wrap("skipping")
-			reason := p.Italic.Sprint("no bookmarks found")
-
-			c.Warning(fmt.Sprintf("%s profile %s %s", skip, pf, reason)).
-				Ln().
-				Flush()
-
 			continue
 		}
 
-		fresh, duplicates := bookmark.DeduplicateURL(bs, profile.Bookmarks)
-
-		bs = append(bs, fresh...)
-
-		if len(duplicates) > 0 {
-			log.Debug("duplicate bookmarks skipped",
+		if len(prof.Bookmarks) == 0 {
+			skipped++
+			log.Debug("skipping profile",
 				"profile", name,
-				"count", len(duplicates),
+				"reason", "no bookmarks found",
 			)
+			continue
 		}
-		processed++
 
-		log.Debug("profile processed",
-			"profile", name,
-			"bookmarks", len(profile.Bookmarks),
-		)
+		m.Register(prof)
+		processed++
 	}
 
-	log.Debug("browser import results",
-		"profiles_processed", processed,
-		"profiles_skipped", skipped,
-		"bookmarks", len(bs),
+	log.Debug("profile import completed",
+		"processed", processed,
+		"skipped", skipped,
 	)
 
-	return bs, nil
+	return m.Profiles(), nil
 }
 
-func (b *GeckoBrowser) processPaths() (profilePath, bookmarksPath string) {
-	for i := range b.paths.profiles {
-		if files.Exists(b.paths.profiles[i]) {
-			profilePath = b.paths.profiles[i]
-			bookmarksPath = b.paths.bookmarks[i]
-			break
+// resolve returns the profiles and bookmarks locations of the first
+// installation directory that exists.
+func (b *Browser) resolve() (profiles, bookmarks string, err error) {
+	for _, dir := range b.dirs {
+		p, err := browserpath.GeckoProfilePath(dir)
+		if err != nil {
+			return "", "", err
+		}
+		if files.Exists(p) {
+			pp, err := browserpath.GeckoBookmarkPath(dir)
+			if err != nil {
+				return "", "", err
+			}
+			return p, pp, nil
 		}
 	}
 
-	return profilePath, bookmarksPath
+	return "", "", fmt.Errorf("%w: %q", browser.ErrNoProfiles, b.name)
+}
+
+func (b *Browser) log() *slog.Logger {
+	if b.logger == nil {
+		return slog.New(slog.DiscardHandler)
+	}
+	return b.logger
 }
 
 type geckoBookmark struct {
@@ -279,7 +261,9 @@ type geckoBookmark struct {
 }
 
 // openSQLite opens the SQLite database and returns a *sql.DB object.
-func openSQLite(ctx context.Context, c *ui.Console, profileName, dbPath string) (*sqlx.DB, error) {
+func openSQLite(ctx context.Context, l *slog.Logger, profileName, dbPath string) (*sqlx.DB, error) {
+	l = l.With("stage", "open-sqlite", "path", dbPath)
+
 	cfg, err := db.NewSQLiteCfg(fmt.Sprintf("file:%s?cache=shared", dbPath))
 	if err != nil {
 		return nil, err
@@ -289,19 +273,12 @@ func openSQLite(ctx context.Context, c *ui.Console, profileName, dbPath string) 
 	defer cancel()
 	deadline, _ := ctx.Deadline()
 
-	p := c.Palette()
-
 	s := rotato.New(
 		rotato.WithPrefix(profileName),
-		rotato.WithPrefixColor(p.Gray.Format),
 		rotato.WithMessage("connecting to database..."),
-		rotato.WithMessageColor(p.BrightBlue.Format),
-		rotato.WithSpinnerColor(p.Gray.Format),
-		rotato.WithFailMessageColor(p.BrightRed.Format),
-		rotato.WithFailSymbolColor(p.BrightRed.Format),
 		rotato.WithPrefixDecorator(func(mesg string) string {
 			remaining := max(time.Until(deadline).Round(time.Second), 0)
-			return mesg + " " + p.Gray.Sprint(rotato.CountdownDecorator(remaining))
+			return mesg + " " + rotato.CountdownDecorator(remaining)
 		}),
 	)
 	s.Start(ctx)
@@ -309,7 +286,13 @@ func openSQLite(ctx context.Context, c *ui.Console, profileName, dbPath string) 
 
 	r, err := db.Connect(ctx, dbPath, cfg)
 	if err != nil {
+		l.Error("connecting to database failed", "error", err)
 		s.Fail("connecting to database failed")
+
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, ErrBrowserIsOpen
+		}
+
 		if strings.Contains(err.Error(), ErrDatabaseLocked.Error()) {
 			return nil, ErrBrowserIsOpen
 		}
@@ -367,120 +350,18 @@ func queryBookmarks(r *sqlx.DB, profileSource, profileName string) ([]*geckoBook
 	return bs, nil
 }
 
-func allProfiles(p string, l *slog.Logger) (map[string]string, error) {
-	log := l.With("cmp", "gecko", "fn", "all-profiles")
-
-	log.Debug("reading browser profiles configuration")
-
-	inidata, err := ini.Load(p)
-	if err != nil {
-		log.Error("failed to load profiles configuration", "error", err)
-		return nil, fmt.Errorf("load profiles configuration: %w", err)
-	}
-
-	result := make(map[string]string)
-
-	for _, sec := range inidata.Sections() {
-		if !strings.HasPrefix(sec.Name(), "Profile") {
-			continue
-		}
-
-		name := sec.Key("Name").String()
-		path := sec.Key("Path").String()
-
-		if name == "" || path == "" {
-			log.Warn("skipping incomplete profile entry",
-				"section", sec.Name(),
-				"has_name", name != "",
-				"has_path", path != "",
-			)
-			continue
-		}
-
-		result[name] = path
-	}
-
-	log.Debug("browser profiles loaded", "count", len(result))
-
-	return result, nil
-}
-
-// processProfile processes a single profile and extracts bookmarks.
-func processProfile(ctx context.Context, l *slog.Logger, c *ui.Console, profile *browser.Profile) error {
-	log := l.With("profile", profile.Name)
-
-	log.Debug("processing browser profile")
-
-	path := files.ExpandHomeDir(profile.Path)
-	if err := files.ExistsErr(path); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			log.Debug("profile database not found")
-		} else {
-			log.Error("profile database path check failed", "error", err)
-		}
-
-		return fmt.Errorf("%w: %q", err, path)
-	}
-
-	log.Debug("opening profile database")
-
-	r, err := openSQLite(ctx, c, profile.Name, path)
-	if err != nil {
-		log.Error("failed to open profile database", "error", err)
-		handleDBError(c, profile.Name, err)
-		// return err
-		return nil
-	}
-
-	defer func() {
-		if r == nil {
-			return
-		}
-
-		if err = r.Close(); err != nil {
-			log.Warn("failed to close profile database", "error", err)
-			return
-		}
-
-		log.Debug("profile database closed")
-	}()
-
-	gmarks, err := queryBookmarks(r, strings.ToLower(profile.Source), profile.Name)
-	if err != nil {
-		log.Error("failed to query profile bookmarks", "error", err)
-		fmt.Fprintf(c.Writer(), "error querying bookmarks for profile %q: %v\n", profile.Name, err)
-		return err
-	}
-
-	log.Debug("profile bookmarks queried", "count", len(gmarks))
-
-	skipped := importBookmarks(profile, gmarks, c.Palette())
-	imported := len(profile.Bookmarks) - skipped
-
-	log.Debug("profile bookmarks extracted",
-		"imported", imported,
-		"skipped", skipped,
-	)
-
-	found := c.Palette().BrightBlue.Sprint("found")
-	c.Info(fmt.Sprintf("%s %d bookmarks in profile %q\n", found, imported, profile.Name)).Flush()
-
-	return nil
-}
-
-func handleDBError(c *ui.Console, profile string, err error) {
-	p := c.Palette()
-	slog.Error("opening database for profile", "profile", profile, "err", err)
+func handleDBError(w io.Writer, prof string, err error) {
+	slog.Error("opening database for profile", "profile", prof, "err", err)
 	if errors.Is(err, ErrBrowserIsOpen) {
-		c.Error("profile " + profile + ": database is " + p.BrightRed.Sprint("locked") + ", maybe browser is open?\n").Flush()
+		fmt.Fprintf(w, "database is locked, maybe browser is open?\n")
 		return
 	}
-	fmt.Fprintf(c.Writer(), "err opening database for profile %q: %v\n", profile, err)
+	fmt.Fprintf(w, "err opening database for profile %q: %v\n", prof, err)
 }
 
-func importBookmarks(profile *browser.Profile, gmarks []*geckoBookmark, p *ansi.Palette) int {
+func importBookmarks(prof *browser.Profile, gmarks []*geckoBookmark) int {
 	skipped := 0
-	profileColor := p.Random()
+	profileColor := ansi.Random()
 
 	for _, gb := range gmarks {
 		if gb.URL == "" {
@@ -491,14 +372,14 @@ func importBookmarks(profile *browser.Profile, gmarks []*geckoBookmark, p *ansi.
 		b.URL = gb.URL
 		b.Tags = gb.Tags
 		b.IsActive = true
-		b.Meta.Origin = profileColor.Sprint(profile.Name)
-		b.Meta.Source = p.Red.Sprint(strings.ToLower(profile.Source))
+		b.Meta.Origin = profileColor.Sprint(prof.Name)
+		b.Meta.Source = ansi.Red.Sprint(strings.ToLower(prof.Source))
 
-		if isDuplicate(profile.Bookmarks, b.URL) {
+		if isDuplicate(prof.Bookmarks, b.URL) {
 			skipped++
 			continue
 		}
-		profile.Bookmarks = append(profile.Bookmarks, b)
+		prof.Bookmarks = append(prof.Bookmarks, b)
 	}
 	return skipped
 }
@@ -578,54 +459,98 @@ func processURLs(r *sqlx.DB, fk int) (string, error) {
 	return url, nil
 }
 
-func profileSelection(ctx context.Context, log *slog.Logger, m *menu.Menu[string], c *ui.Console, profiles map[string]string) (map[string]string, error) {
-	n := len(profiles)
+func profileExtractor(l *slog.Logger, p string) (map[string]string, error) {
+	log := l.With("stage", "profile-extractor")
 
-	if n == 0 {
-		log.Debug("no browser profiles available")
-		return profiles, nil
-	}
+	log.Debug("reading browser profiles configuration")
 
-	if n == 1 {
-		log.Debug("automatically selecting the only profile")
-		return profiles, nil
-	}
-
-	log.Debug("requesting profile selection", "count", n)
-
-	opt, err := c.Choose(ctx, "process all profiles?", []string{"yes", "select"}, "yes")
+	inidata, err := ini.Load(p)
 	if err != nil {
-		log.Debug("profile selection failed", "error", err)
-		return nil, err
+		log.Error("failed to load profiles configuration", "error", err)
+		return nil, fmt.Errorf("load profiles configuration: %w", err)
 	}
 
-	switch opt {
-	case "yes":
-		log.Debug("all profiles selected", "count", n)
-		return profiles, nil
+	result := make(map[string]string)
 
-	case "select":
-		names := slices.Sorted(maps.Keys(profiles))
-
-		selected, err := m.Select(ctx, names)
-		if err != nil {
-			log.Debug("profile selection failed", "error", err)
-			return nil, err
+	for _, sec := range inidata.Sections() {
+		if !strings.HasPrefix(sec.Name(), "Profile") {
+			continue
 		}
 
-		result := make(map[string]string, len(selected))
-		for _, name := range selected {
-			if path, ok := profiles[name]; ok {
-				result[name] = path
-			}
+		name := sec.Key("Name").String()
+		path := sec.Key("Path").String()
+
+		if name == "" || path == "" {
+			log.Warn("skipping incomplete profile entry",
+				"section", sec.Name(),
+				"has_name", name != "",
+				"has_path", path != "",
+			)
+			continue
 		}
 
-		log.Debug("profiles selected", "count", len(result))
-
-		return result, nil
-
-	default: // cancel
-		log.Debug("profile import canceled")
-		return nil, application.ErrActionAborted
+		result[name] = path
 	}
+
+	log.Debug("browser profiles discovered", "count", len(result))
+
+	return result, nil
+}
+
+func profileProcessor(ctx context.Context, l *slog.Logger, p *browser.Profile) error {
+	log := l.With("profile", p.Name)
+
+	log.Debug("processing browser profile")
+
+	path := files.ExpandHomeDir(p.Path)
+	if err := files.ExistsErr(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			log.Debug("profile database not found")
+		} else {
+			log.Error("profile database path check failed", "error", err)
+		}
+
+		return fmt.Errorf("%w: %q", err, path)
+	}
+
+	log.Debug("opening profile database")
+
+	r, err := openSQLite(ctx, log, p.Name, path)
+	if err != nil {
+		log.Error("failed to open profile database", "error", err)
+		handleDBError(os.Stdout, p.Name, err)
+		return err
+	}
+
+	defer func() {
+		if r == nil {
+			return
+		}
+
+		if err = r.Close(); err != nil {
+			log.Warn("failed to close profile database", "error", err)
+			return
+		}
+
+		log.Debug("profile database closed")
+	}()
+
+	gmarks, err := queryBookmarks(r, strings.ToLower(p.Source), p.Name)
+	if err != nil {
+		log.Error("failed to query profile bookmarks", "error", err)
+		fmt.Fprintf(os.Stdout, "error querying bookmarks for profile %q: %v\n", p.Name, err)
+		return err
+	}
+
+	log.Debug("profile bookmarks queried", "count", len(gmarks))
+
+	skipped := importBookmarks(p, gmarks)
+	imported := len(p.Bookmarks) - skipped
+
+	log.Debug("profile bookmarks extracted",
+		"imported", imported,
+		"skipped", skipped,
+	)
+
+	return nil
 }
