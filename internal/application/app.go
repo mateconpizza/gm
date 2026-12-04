@@ -17,7 +17,6 @@ import (
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
 	"github.com/mateconpizza/gm/internal/session"
 	"github.com/mateconpizza/gm/internal/sys/terminal"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/ansi"
 	"github.com/mateconpizza/gm/pkg/bookio"
 	"github.com/mateconpizza/gm/pkg/git"
@@ -193,7 +192,7 @@ func (app *App) LoadConfig() error {
 		log.Debug("config loaded", "file", filepath.Base(app.Path.ConfigFile()))
 	}
 
-	app.Flags.Output = app.Format()
+	app.Flags.Output = app.UI.Format()
 
 	// update default database
 	return app.SetDatabase(app.DBName)
@@ -306,23 +305,17 @@ func (app *App) SetDatabase(name string) error {
 	return nil
 }
 
-func (app *App) DBBaseName() string                 { return files.StripExts(app.DBName) }
-func (app *App) CreatePaths() error                 { return app.Path.setup() }
-func (app *App) GitEnabled() bool                   { return app.Git.Enabled }
-func (app *App) Version() string                    { return app.Info.Version }
-func (app *App) Command() string                    { return app.Cmd }
-func (app *App) Abort() error                       { return ErrActionAborted }
-func (app *App) Failure() error                     { return ErrExitFailure }
-func (app *App) Exit(err error)                     { Exit(err, app.Logger()) }
-func (app *App) Formatter() formatter.Formatter     { return app.UI.formatter }
-func (app *App) SetFormatter(f formatter.Formatter) { app.UI.formatter = f }
-func (app *App) Glyphs() *formatter.Glyphs          { return app.UI.glyphs }
-func (app *App) SetGlyphs(g *formatter.Glyphs)      { app.UI.glyphs = g }
-func (app *App) Format() string                     { return app.UI.Format }
-func (app *App) Session() *session.Session          { return app.session }
-func (app *App) Writer() io.Writer                  { return app.writer }
-func (app *App) SetWriter(w io.Writer)              { app.writer = w }
-func (app *App) Printf(f string, a ...any)          { fmt.Fprintf(app.writer, f, a...) }
+func (app *App) DBBaseName() string        { return files.StripExts(app.DBName) }
+func (app *App) GitEnabled() bool          { return app.Git.Enabled }
+func (app *App) Version() string           { return app.Info.Version }
+func (app *App) Command() string           { return app.Cmd }
+func (app *App) Abort() error              { return ErrActionAborted }
+func (app *App) Failure() error            { return ErrExitFailure }
+func (app *App) Exit(err error)            { Exit(err, app.Logger()) }
+func (app *App) Session() *session.Session { return app.session }
+func (app *App) Writer() io.Writer         { return app.writer }
+func (app *App) SetWriter(w io.Writer)     { app.writer = w }
+func (app *App) Printf(f string, a ...any) { fmt.Fprintf(app.writer, f, a...) }
 
 func (app *App) Logger() *slog.Logger {
 	if app.logger == nil {

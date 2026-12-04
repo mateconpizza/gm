@@ -125,12 +125,9 @@ func HookEnsureDatabase(app *application.App) HookE {
 			return nil
 		}
 
-		// Walk up the command chain: skip if any ancestor declares skip-db-check
-		for c := cmd; c != nil; c = c.Parent() {
-			if v, ok := c.Annotations[AnnotationSkipDBCheck]; ok && v == "true" {
-				log.Debug("skipping db check", "skipped_by", Slug(c))
-				return nil
-			}
+		if skippedBy := cmdWithAnnotation(cmd, AnnotationSkipDBCheck); skippedBy != nil {
+			log.Debug("skipping db check", "skipped_by", Slug(skippedBy))
+			return nil
 		}
 
 		if app.DBBaseName() == "" {
@@ -193,11 +190,9 @@ func HookGitEnsureEnv(app *application.App) HookE {
 			return app.Failure()
 		}
 
-		for c := cmd; c != nil; c = c.Parent() {
-			if v, ok := c.Annotations[AnnotationSkipGitCheck]; ok && v == "true" {
-				log.Debug("skipping git environment check", "skipped_by", Slug(cmd))
-				return nil
-			}
+		if skippedBy := cmdWithAnnotation(cmd, AnnotationSkipGitCheck); skippedBy != nil {
+			log.Debug("skipping git environment check", "skipped_by", Slug(skippedBy))
+			return nil
 		}
 
 		log.Debug("checking git environment")
@@ -244,11 +239,9 @@ func HookGitSync(app *application.App) HookE {
 
 		log := app.Logger().With("hook", "git-sync", "cmd", Slug(cmd))
 
-		for c := cmd; c != nil; c = c.Parent() {
-			if v, ok := c.Annotations[AnnotationSkipGitSync]; ok && v == "true" {
-				log.Debug("skipping git sync", "skipped_by", Slug(cmd))
-				return nil
-			}
+		if skippedBy := cmdWithAnnotation(cmd, AnnotationSkipGitSync); skippedBy != nil {
+			log.Debug("skipping git sync", "skipped_by", Slug(skippedBy))
+			return nil
 		}
 
 		log.Debug("checking for changes")
@@ -478,11 +471,9 @@ func HookFormatter(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
 		log := app.Logger().With("hook", "formatter", "cmd", Slug(cmd))
 
-		for c := cmd; c != nil; c = c.Parent() {
-			if v, ok := c.Annotations[AnnotationSkipFormatter]; ok && v == "true" {
-				log.Debug("skipping UI formatter set", "skipped_by", Slug(cmd))
-				return nil
-			}
+		if skippedBy := cmdWithAnnotation(cmd, AnnotationSkipFormatter); skippedBy != nil {
+			log.Debug("skipping UI formatter set", "skipped_by", Slug(skippedBy))
+			return nil
 		}
 
 		isOutputFlagSet := cmd.Flags().Changed("output")
@@ -495,7 +486,7 @@ func HookFormatter(app *application.App) HookE {
 			return err
 		}
 
-		app.SetFormatter(fm)
+		app.UI.SetFormatter(fm)
 		log.Debug("formatter set and registered", "format", app.Menu.Format)
 
 		return nil
@@ -591,11 +582,9 @@ func HookAppCfgVal(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
 		log := app.Logger().With("hook", "app-cfg-validation", "cmd", Slug(cmd))
 
-		for c := cmd; c != nil; c = c.Parent() {
-			if v, ok := c.Annotations[AnnotationSkipAppCfg]; ok && v == "true" {
-				log.Debug("skipping config validation", "skipped_by", Slug(cmd))
-				return nil
-			}
+		if skippedBy := cmdWithAnnotation(cmd, AnnotationSkipAppCfg); skippedBy != nil {
+			log.Debug("skipping config validation", "skipped_by", Slug(skippedBy))
+			return nil
 		}
 
 		fn := func(name, value string, opts []string) error {
@@ -611,8 +600,8 @@ func HookAppCfgVal(app *application.App) HookE {
 		}
 
 		f := append(formatter.Formatters(), application.OutputFormat)
-		if _, ok := formatter.Lookup(formatter.Format(app.UI.Format)); !ok {
-			return fn("ui.format", app.UI.Format, f)
+		if _, ok := formatter.Lookup(formatter.Format(app.UI.Format())); !ok {
+			return fn("ui.format", app.UI.Format(), f)
 		}
 
 		if _, ok := formatter.Lookup(formatter.Format(app.Menu.Format)); !ok {
@@ -627,11 +616,9 @@ func HookGitReadmeEnable(app *application.App) HookE {
 	return func(cmd *cobra.Command, args []string) error {
 		log := app.Logger().With("hook", "git-readme", "cmd", Slug(cmd))
 
-		for c := cmd; c != nil; c = c.Parent() {
-			if v, ok := c.Annotations[AnnotationSkipGitReadme]; ok && v == "true" {
-				log.Debug("skipping git readme check", "skipped_by", Slug(cmd))
-				return nil
-			}
+		if skippedBy := cmdWithAnnotation(cmd, AnnotationSkipGitReadme); skippedBy != nil {
+			log.Debug("skipping git readme check", "skipped_by", Slug(skippedBy))
+			return nil
 		}
 
 		if !app.Git.Readme.Enabled {
@@ -682,6 +669,10 @@ func InvalidErr(root, name, value string, supported []string, err error) error {
 	return newErr(opts)
 }
 
+func Slug(c *cobra.Command) string {
+	return strings.ReplaceAll(c.CommandPath(), " ", "-")
+}
+
 // checkDatabaseLocked checks if the database is locked.
 func checkDatabaseLocked(p string) error {
 	err := locker.IsLocked(p)
@@ -724,4 +715,13 @@ func hasHelpArg(args []string) bool {
 	return false
 }
 
-func Slug(c *cobra.Command) string { return strings.ReplaceAll(c.CommandPath(), " ", "-") }
+// cmdWithAnnotation walks up the command tree and returns the first command
+// whose annotation matches the given key.
+func cmdWithAnnotation(cmd *cobra.Command, key string) *cobra.Command {
+	for c := cmd; c != nil; c = c.Parent() {
+		if c.Annotations[key] == "true" {
+			return c
+		}
+	}
+	return nil
+}

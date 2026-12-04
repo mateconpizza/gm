@@ -54,7 +54,7 @@ func newStrategy(app *application.App) editor.EditStrategy {
 }
 
 func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
-	fm := app.Formatter()
+	fm := app.UI.Formatter()
 	p := fm.Menu.Placeholder()
 
 	kb := menucfg.NewBindBuilder().

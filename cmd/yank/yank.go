@@ -35,7 +35,7 @@ func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 	keys := app.Menu.Keymaps()
 	keys.Yank.Hidden = false
 
-	fm := app.Formatter()
+	fm := app.UI.Formatter()
 	p := fm.Menu.Placeholder()
 	kb := menucfg.NewBindBuilder().
 		WithCommand(app.Command()).

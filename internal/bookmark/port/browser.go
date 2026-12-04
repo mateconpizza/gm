@@ -113,7 +113,7 @@ func printImportBanner(app *application.App, c *ui.Console, name string, profile
 	p := c.Palette()
 	f := c.NewBannerBuilder().
 		WithTitle("Import Bookmarks from Browser").
-		WithTitleGlyph(app.Glyphs().Add).
+		WithTitleGlyph(app.UI.Glyphs().Add).
 		WithTitleColor(p.BrightGreen.With(p.Bold).Sprint).
 		WithSubtitle("merge bookmarks into your collection").
 		WithComment(" (ctrl-c to exit)").
@@ -226,7 +226,7 @@ func selectBrowser(ctx context.Context, app *application.App, args []string, bro
 
 func setupMenu(app *application.App, l *slog.Logger) *menu.Menu[*browser.Profile] {
 	h := "select profile/s to import from " +
-		app.Glyphs().Sep +
+		app.UI.Glyphs().Sep +
 		" use <TAB> for multi-selection"
 
 	return picker.New[*browser.Profile](

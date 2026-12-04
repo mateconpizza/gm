@@ -53,7 +53,7 @@ func confirmRemove(ctx context.Context, app *application.App, c *ui.Console, bs 
 		case "yes":
 			return bs, nil
 		case "select":
-			fm := app.Formatter()
+			fm := app.UI.Formatter()
 
 			fm.Menu.Opts = append(fm.Menu.Opts, menu.WithMultiSelection())
 			m := picker.New[*bookmark.Bookmark](app, fm.Menu.Opts...)

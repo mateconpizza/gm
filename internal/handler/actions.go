@@ -334,14 +334,14 @@ func RemoveRepos(ctx context.Context, d *deps.Deps) error {
 	log.Debug("selecting databases for removal")
 
 	items, err := dbops.NewDatabaseSelector(app).
-		WithItemDecorator(gitTrackedMarker(app.Glyphs(), gm.IsTracked)).
+		WithItemDecorator(gitTrackedMarker(app.UI.Glyphs(), gm.IsTracked)).
 		WithOpts(
 			menu.WithMultiSelection(),
 			menu.WithHeaderLabel(" remove database "),
 			menu.WithColor("header-label", menu.ColorBrightRed, menu.AttributeBold),
 			menu.WithHeader(fmt.Sprintf(
 				"select database %s %s",
-				app.Glyphs().Sep,
+				app.UI.Glyphs().Sep,
 				boldRed.Sprint("this action cannot be undone"),
 			)),
 		).
@@ -949,7 +949,7 @@ func showRenameBanner(c *ui.Console, app *application.App, srcName, destName, ne
 	c.NewBannerBuilder().
 		WithTitle("Rename a database").
 		WithTitleColor(p.BrightRed.Sprint).
-		WithTitleGlyph(app.Glyphs().Warning).
+		WithTitleGlyph(app.UI.Glyphs().Warning).
 		WithSubtitle("this action cannot be undone").
 		Build().
 		Rowln().

@@ -118,7 +118,7 @@ func FlagFilter(c *cobra.Command, f *pflag.FlagSet, app *application.App, opts O
 
 func CommonFlags(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
 	FlagMenu(c, f, app)
-	FlagOutput(c, f, app, app.Format(), OptionsOf(formatter.Formatters()...))
+	FlagOutput(c, f, app, app.UI.Format(), OptionsOf(formatter.Formatters()...))
 	FlagQuery(c, f, app)
 	FlagSort(c, f, app, NewOptions(bookmark.SortAliases()))
 	FlagFilter(c, f, app, NewOptions(bookmark.FilterAliases()))

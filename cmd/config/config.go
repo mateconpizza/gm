@@ -165,8 +165,6 @@ func showPathFile(w io.Writer, p string) error {
 	if !files.Exists(p) {
 		return fmt.Errorf("config %w", os.ErrNotExist)
 	}
-
 	fmt.Fprintln(w, p)
-
 	return nil
 }

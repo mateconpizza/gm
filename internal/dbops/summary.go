@@ -52,10 +52,10 @@ func SummaryRepoFromPath(ctx context.Context, c *ui.Console, dbPath, backupPath 
 
 	records := txt.PaddedLine("records:", r.Count(ctx, "bookmarks"))
 	tags := txt.PaddedLine("tags:", r.Count(ctx, "tags"))
-	name := p.Yellow.Wrap(r.Name(), p.Italic)
+	name := p.Yellow.Wrap(r.Name(), p.Bold)
 
 	if r.Name() == application.MainDBName {
-		name = txt.PaddedLine(name, p.Gray.Wrap("(main)", p.Italic))
+		name = txt.PaddedLine(name, p.Gray.Wrap("(main)", p.Bold))
 	}
 
 	f.Headerln(name).Rowln(records).Rowln(tags)
@@ -123,11 +123,11 @@ func repository(ctx context.Context, d *deps.Deps) (string, error) {
 
 	name := p.Bold.Sprint(r.Name())
 	if r.Name() == application.MainDBName {
-		name += p.Gray.Wrap(" (main) ", p.Italic)
+		name += p.Gray.Sprint(" (main) ")
 	}
 
 	f := d.Console().Frame()
-	f.HeaderCln(p.Yellow.Sprint, p.Yellow.Wrap(name, p.Italic)).
+	f.HeaderCln(p.Yellow.Sprint, p.Yellow.Sprint(name)).
 		Rowln(txt.PaddedLine("records:", stats.Bookmarks)).
 		Rowln(txt.PaddedLine("tags:", stats.Tags))
 
@@ -196,7 +196,7 @@ func repoBackupListDetail(ctx context.Context, d *deps.Deps, complete bool) (str
 
 	f := c.Frame()
 
-	f.MidCln(p.BrightCyan.Sprint, p.BrightCyan.Wrap("summary:", p.Italic))
+	f.MidCln(p.BrightCyan.Sprint, p.BrightCyan.Wrap("summary", p.Bold))
 	if err != nil {
 		return f.Row(txt.PaddedLine("found:", "n/a\n")).String(), nil
 	}
@@ -242,7 +242,7 @@ func repoBackups(ctx context.Context, d *deps.Deps) (string, error) {
 	p := d.Console().Palette()
 	f := d.Console().Frame()
 
-	f.MidCln(p.BrightMagenta.Sprint, p.BrightMagenta.Wrap("backups:", p.Italic)).
+	f.MidCln(p.BrightMagenta.Sprint, p.BrightMagenta.Wrap("backups", p.Bold)).
 		Rowln(txt.PaddedLine("path:", files.CollapseHomeDir(backupPath))).
 		Rowln(txt.PaddedLine("found:", strconv.Itoa(len(fs))+" backups found"))
 
@@ -257,6 +257,7 @@ func repoBackups(ctx context.Context, d *deps.Deps) (string, error) {
 		if len(parts) >= 3 {
 			lastDate = strings.Fields(lastBackup)[2]
 		}
+
 		return f.
 			Rowln(txt.PaddedLine("last:", lastBackup)).
 			Rowln(txt.PaddedLine("date:", p.BrightGreen.Wrap(p.Remover(lastDate), p.Italic))).

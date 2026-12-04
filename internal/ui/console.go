@@ -73,7 +73,7 @@ func NewDefaultConsole(app *application.App, fn func(error)) *Console {
 	color := app.Flags.Color
 	logger := app.Logger().With("cmp", "console")
 
-	g := app.Glyphs()
+	g := app.UI.Glyphs()
 	c := NewConsole(
 		WithColor(color),
 		WithDefaultTerminal(app, fn),

@@ -22,7 +22,7 @@ func NewCmd(app *application.App) *cobra.Command {
   $ {cmd} open --tag golang --tag awesome`),
 		Annotations: command.SkipGitSync,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fm := app.Formatter()
+			fm := app.UI.Formatter()
 			p := fm.Menu.Placeholder()
 
 			kb := menucfg.NewBindBuilder().

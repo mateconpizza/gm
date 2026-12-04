@@ -68,7 +68,7 @@ func registerRootFlags(c *cobra.Command, app *application.App) {
 	command.FlagMenu(c, l, app)
 
 	// output formatting
-	command.FlagOutput(c, l, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
+	command.FlagOutput(c, l, app, app.UI.Format(), command.OptionsOf(formatter.Formatters()...))
 
 	// filtering strategy
 	command.FlagFilter(c, l, app, command.NewOptions(bookmark.FilterAliases()))

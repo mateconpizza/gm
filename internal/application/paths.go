@@ -30,7 +30,7 @@ func (p *Path) GitReadme(repoName string) string {
 	return filepath.Join(p.Git(), repoName, bookio.ReadmeFile)
 }
 
-func (p *Path) setup() error { return files.MkdirAll(p.Home()) }
+func (p *Path) Setup() error { return files.MkdirAll(p.Home()) }
 
 // dataPath returns the data path for the application.
 func dataPath(appName string) (string, error) {

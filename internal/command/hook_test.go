@@ -868,7 +868,7 @@ func TestHookAppCfgVal(t *testing.T) {
 		{
 			name: "invalid_output_format",
 			mutate: func(app *application.App) {
-				app.UI.Format = "invalid"
+				app.UI.FormatMode = "invalid"
 			},
 			wantErr: application.ErrInvalidConfig,
 		},

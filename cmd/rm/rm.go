@@ -21,7 +21,7 @@ func NewCmd(app *application.App) *cobra.Command {
   $ {cmd} rm --tag golang,awesome
   $ {cmd} rm --tag golang --tag awesome`),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fm := app.Formatter()
+			fm := app.UI.Formatter()
 
 			m := picker.NewWithFormatter(
 				app,

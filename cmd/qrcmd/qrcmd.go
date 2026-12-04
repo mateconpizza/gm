@@ -96,7 +96,7 @@ func newGenQR(app *application.App) *cobra.Command {
 }
 
 func setupMenu(app *application.App, l *slog.Logger) *menu.Menu[*bookmark.Bookmark] {
-	fm := app.Formatter()
+	fm := app.UI.Formatter()
 	p := fm.Menu.Placeholder()
 
 	kb := menucfg.NewBindBuilder().
