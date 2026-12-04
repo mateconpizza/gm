@@ -85,14 +85,8 @@ func (f *Frame) Textln(t ...string) *Frame {
 	return f.Ln()
 }
 
-func (f *Frame) Header(s ...string) *Frame {
-	return f.HeaderC(nil, s...)
-}
-
-func (f *Frame) Headerln(s ...string) *Frame {
-	return f.HeaderC(nil, s...).Ln()
-}
-
+func (f *Frame) Header(s ...string) *Frame   { return f.HeaderC(nil, s...) }
+func (f *Frame) Headerln(s ...string) *Frame { return f.HeaderC(nil, s...).Ln() }
 func (f *Frame) HeaderCln(c func(args ...any) string, s ...string) *Frame {
 	return f.HeaderC(c, s...).Ln()
 }
@@ -100,47 +94,24 @@ func (f *Frame) HeaderCln(c func(args ...any) string, s ...string) *Frame {
 func (f *Frame) HeaderC(c func(args ...any) string, s ...string) *Frame {
 	return f.build(f.border.Header, c, s, f.apply)
 }
+func (f *Frame) Row(s ...string) *Frame   { return f.RowC(nil, s...) }
+func (f *Frame) Rowln(s ...string) *Frame { return f.RowC(nil, s...).Ln() }
 
-func (f *Frame) Row(s ...string) *Frame {
-	return f.RowC(nil, s...)
-}
-
-func (f *Frame) Rowln(s ...string) *Frame {
-	return f.RowC(nil, s...).Ln()
-}
-
-func (f *Frame) RowCln(c func(args ...any) string, s ...string) *Frame {
-	return f.RowC(c, s...).Ln()
-}
+func (f *Frame) RowCln(c func(args ...any) string, s ...string) *Frame { return f.RowC(c, s...).Ln() }
 
 func (f *Frame) RowC(c func(args ...any) string, s ...string) *Frame {
 	return f.build(f.border.Row, c, s, f.apply)
 }
+func (f *Frame) Mid(s ...string) *Frame   { return f.MidC(nil, s...) }
+func (f *Frame) Midln(s ...string) *Frame { return f.MidC(nil, s...).Ln() }
 
-func (f *Frame) Mid(s ...string) *Frame {
-	return f.MidC(nil, s...)
-}
-
-func (f *Frame) Midln(s ...string) *Frame {
-	return f.MidC(nil, s...).Ln()
-}
-
-func (f *Frame) MidCln(c func(args ...any) string, s ...string) *Frame {
-	return f.MidC(c, s...).Ln()
-}
+func (f *Frame) MidCln(c func(args ...any) string, s ...string) *Frame { return f.MidC(c, s...).Ln() }
 
 func (f *Frame) MidC(c func(args ...any) string, s ...string) *Frame {
 	return f.build(f.border.Mid, c, s, f.apply)
 }
-
-func (f *Frame) Footer(s ...string) *Frame {
-	return f.FooterC(nil, s...)
-}
-
-func (f *Frame) Footerln(s ...string) *Frame {
-	return f.FooterC(nil, s...).Ln()
-}
-
+func (f *Frame) Footer(s ...string) *Frame   { return f.FooterC(nil, s...) }
+func (f *Frame) Footerln(s ...string) *Frame { return f.FooterC(nil, s...).Ln() }
 func (f *Frame) FooterCln(c func(args ...any) string, s ...string) *Frame {
 	return f.FooterC(c, s...).Ln()
 }

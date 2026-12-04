@@ -11,7 +11,7 @@ type UI struct {
 	FormatMode string              `json:"format"                  yaml:"format"`
 	GlyphMode  formatter.GlyphMode `json:"glyphs"                  yaml:"glyphs"`
 	Custom     *formatter.Glyphs   `json:"custom_glyphs,omitempty" yaml:"custom_glyphs,omitempty"`
-	Border     frame.Border        `json:"border"                  yaml:"border"`
+	Border     *Border             `json:"border"                  yaml:"border"`
 
 	formatter formatter.Formatter
 	glyphs    *formatter.Glyphs
@@ -22,9 +22,12 @@ func NewUI() *UI {
 	return &UI{
 		FormatMode: OutputFormat,
 		GlyphMode:  formatter.GlyphDefault,
-		Border:     frame.BorderDefault,
-		formatter:  fm,
-		glyphs:     formatter.NewGlyphs(formatter.GlyphDefault, nil),
+		Border: &Border{
+			Type:  frame.BorderDefault,
+			Color: "dim",
+		},
+		formatter: fm,
+		glyphs:    formatter.NewGlyphs(formatter.GlyphDefault, nil),
 	}
 }
 
@@ -34,9 +37,9 @@ func (u *UI) SetFormatter(f formatter.Formatter) { u.formatter = f }
 func (u *UI) Glyphs() *formatter.Glyphs          { return u.glyphs }
 func (u *UI) SetGlyphs(g *formatter.Glyphs)      { u.glyphs = g }
 
-func (u *UI) WithGlyphs(g *formatter.Glyphs) *UI {
-	u.glyphs = g
-	return u
+type Border struct {
+	Type  frame.Border `json:"type"  yaml:"type"`
+	Color string       `json:"color" yaml:"color"`
 }
 
 func LoadGlyphs(app *App) error {

@@ -591,8 +591,13 @@ func HookAppCfgVal(app *application.App) HookE {
 			return InvalidErr(app.Name, name, value, opts, application.ErrInvalidConfig)
 		}
 
-		if _, ok := frame.Lookup(app.UI.Border); !ok {
-			return fn("ui.border", app.UI.Border.String(), frame.Borders())
+		if _, ok := frame.Lookup(app.UI.Border.Type); !ok {
+			return fn("ui.border.type", app.UI.Border.Type.String(), frame.Borders())
+		}
+
+		p := ansi.NewPalette(app.Flags.Color)
+		if _, ok := p.Lookup(app.UI.Border.Color); !ok {
+			return fn("ui.border.color", app.UI.Border.Color, p.Colors())
 		}
 
 		if err := application.LoadGlyphs(app); err != nil {

@@ -82,10 +82,16 @@ func NewDefaultConsole(app *application.App, fn func(error)) *Console {
 	)
 
 	p := c.Palette()
-	frameOpts := []frame.OptFn{
-		frame.WithColor(p.Dim.Sprint),
+
+	borderColor := p.Dim.Sprint
+	if style, ok := p.Lookup(app.UI.Border.Color); ok {
+		borderColor = style.Sprint
 	}
-	if b, ok := frame.Lookup(app.UI.Border); ok {
+
+	frameOpts := []frame.OptFn{
+		frame.WithColor(borderColor),
+	}
+	if b, ok := frame.Lookup(app.UI.Border.Type); ok {
 		frameOpts = append(frameOpts, frame.WithFrameBorder(b))
 	}
 
