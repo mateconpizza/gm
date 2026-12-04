@@ -829,7 +829,7 @@ func TestHookAppCfgVal(t *testing.T) {
 				AnnotationSkipAppCfg: "true",
 			},
 			mutate: func(app *application.App) {
-				app.UI.Border = frame.Border("invalid")
+				app.UI.Border.Type = frame.Border("invalid")
 			},
 		},
 		{
@@ -838,7 +838,7 @@ func TestHookAppCfgVal(t *testing.T) {
 				AnnotationSkipAppCfg: "true",
 			},
 			mutate: func(app *application.App) {
-				app.UI.Border = frame.Border("invalid")
+				app.UI.Border.Type = frame.Border("invalid")
 			},
 		},
 		{
@@ -847,14 +847,21 @@ func TestHookAppCfgVal(t *testing.T) {
 				AnnotationSkipAppCfg: "false",
 			},
 			mutate: func(app *application.App) {
-				app.UI.Border = frame.Border("invalid")
+				app.UI.Border.Type = frame.Border("invalid")
 			},
 			wantErr: application.ErrInvalidConfig,
 		},
 		{
 			name: "invalid_border",
 			mutate: func(app *application.App) {
-				app.UI.Border = frame.Border("invalid")
+				app.UI.Border.Type = frame.Border("invalid")
+			},
+			wantErr: application.ErrInvalidConfig,
+		},
+		{
+			name: "invalid_border_color",
+			mutate: func(app *application.App) {
+				app.UI.Border.Color = "42"
 			},
 			wantErr: application.ErrInvalidConfig,
 		},
@@ -868,7 +875,7 @@ func TestHookAppCfgVal(t *testing.T) {
 		{
 			name: "invalid_output_format",
 			mutate: func(app *application.App) {
-				app.UI.Format = "invalid"
+				app.UI.FormatMode = "invalid"
 			},
 			wantErr: application.ErrInvalidConfig,
 		},

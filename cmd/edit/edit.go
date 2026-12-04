@@ -10,7 +10,6 @@ import (
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
 
@@ -22,22 +21,15 @@ func NewCmd(app *application.App) *cobra.Command {
 		Example: app.Example(`  $ {cmd} edit <id> or <query>
   $ {cmd} edit --menu --sort favorite
   $ {cmd} edit --tag golang,awesome
-  $ {cmd} edit --tag golang --format json # yaml, notes
+  $ {cmd} edit --tag golang --format json
   $ {cmd} edit --tag golang --tag awesome`),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			m := setupMenu(app)
 			return command.Execute(cmd.Context(), args, m, handler.Edit(cmd.Context(), newStrategy(app)))
 		},
 	}
-
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagsFormat(c, app, "bookmark", command.NewOptions(editor.FormatAliases()))
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
-
+	command.FlagsFormat(c, c.Flags(), app, "bookmark", command.NewOptions(editor.FormatAliases()))
+	command.CommonFlags(c, c.Flags(), app)
 	return c
 }
 
@@ -62,7 +54,7 @@ func newStrategy(app *application.App) editor.EditStrategy {
 }
 
 func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
-	fm := app.Formatter()
+	fm := app.UI.Formatter()
 	p := fm.Menu.Placeholder()
 
 	kb := menucfg.NewBindBuilder().

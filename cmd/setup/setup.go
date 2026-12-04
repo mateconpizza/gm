@@ -144,7 +144,7 @@ func initWorkspace(c *ui.Console, app *application.App) error {
 		Rowln().
 		Flush()
 
-	if err := app.CreatePaths(); err != nil {
+	if err := app.Path.Setup(); err != nil {
 		return fmt.Errorf("failed to create workspace paths: %w", err)
 	}
 

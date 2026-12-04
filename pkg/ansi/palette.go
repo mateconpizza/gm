@@ -3,7 +3,9 @@ package ansi
 import (
 	"fmt"
 	"io"
+	"maps"
 	"math/rand"
+	"slices"
 	"strings"
 )
 
@@ -225,4 +227,38 @@ func Random(styles ...SGR) SGR {
 	}
 
 	return colors[rand.Intn(len(colors))]
+}
+
+var colorRegistry = map[string]func(*Palette) Style{
+	"black":   func(p *Palette) Style { return p.Black },
+	"red":     func(p *Palette) Style { return p.Red },
+	"green":   func(p *Palette) Style { return p.Green },
+	"yellow":  func(p *Palette) Style { return p.Yellow },
+	"blue":    func(p *Palette) Style { return p.Blue },
+	"magenta": func(p *Palette) Style { return p.Magenta },
+	"cyan":    func(p *Palette) Style { return p.Cyan },
+	"white":   func(p *Palette) Style { return p.White },
+	"gray":    func(p *Palette) Style { return p.Gray },
+
+	"bright-black":   func(p *Palette) Style { return p.BrightBlack },
+	"bright-red":     func(p *Palette) Style { return p.BrightRed },
+	"bright-green":   func(p *Palette) Style { return p.BrightGreen },
+	"bright-yellow":  func(p *Palette) Style { return p.BrightYellow },
+	"bright-blue":    func(p *Palette) Style { return p.BrightBlue },
+	"bright-magenta": func(p *Palette) Style { return p.BrightMagenta },
+	"bright-cyan":    func(p *Palette) Style { return p.BrightCyan },
+	"bright-white":   func(p *Palette) Style { return p.BrightWhite },
+
+	"dim":    func(p *Palette) Style { return p.Dim },
+	"random": func(p *Palette) Style { return p.Random() },
+}
+
+func (p *Palette) Colors() []string { return slices.Sorted(maps.Keys(colorRegistry)) }
+
+func (p *Palette) Lookup(name string) (Style, bool) {
+	f, ok := colorRegistry[name]
+	if !ok {
+		return Style{}, false
+	}
+	return f(p), true
 }

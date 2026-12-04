@@ -308,7 +308,7 @@ func trackSelection(ctx context.Context, dbFiles []string, choose chooseFunc, ap
 	switch opt {
 	case "select":
 		h := "select database/s to track " +
-			app.Glyphs().Sep +
+			app.UI.Glyphs().Sep +
 			" use <TAB> for multi-selection"
 		result, err = dbops.NewDatabaseSelector(app).
 			WithOpts(

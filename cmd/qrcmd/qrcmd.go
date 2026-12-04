@@ -15,7 +15,6 @@ import (
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
 
@@ -34,13 +33,7 @@ func NewCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
-
+	command.CommonFlags(c, c.Flags(), app)
 	c.AddCommand(newOpenCmd(app), newGenQR(app))
 
 	return c
@@ -60,14 +53,7 @@ func newOpenCmd(app *application.App) *cobra.Command {
 			return command.Execute(cmd.Context(), args, setupMenu(app, app.Logger().With("op", "qr-open")), handler.QROpen)
 		},
 	}
-
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
-
+	command.CommonFlags(c, c.Flags(), app)
 	return c
 }
 
@@ -104,12 +90,13 @@ func newGenQR(app *application.App) *cobra.Command {
 
 	c.Flags().StringVarP(&app.Flags.Path, "output", "o", "",
 		fmt.Sprintf("output image path (%s)", strings.Join(handler.QRFormats, ", ")))
+	command.HideFlag(c, "color", "db", "force", "reverse", "yes")
 
 	return c
 }
 
 func setupMenu(app *application.App, l *slog.Logger) *menu.Menu[*bookmark.Bookmark] {
-	fm := app.Formatter()
+	fm := app.UI.Formatter()
 	p := fm.Menu.Placeholder()
 
 	kb := menucfg.NewBindBuilder().

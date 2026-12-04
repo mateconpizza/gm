@@ -34,7 +34,7 @@ func newResult(u, s, m string) SnapshotResult {
 	return SnapshotResult{URL: u, State: s, Msg: m}
 }
 
-func WaybackLatestSnapshot(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
+func WaybackLatestSnapshot(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark, f *WaybackFlags) error {
 	var (
 		count atomic.Uint32
 		p     = d.Console().Palette()
@@ -72,7 +72,7 @@ func WaybackLatestSnapshot(ctx context.Context, d *deps.Deps, bs []*bookmark.Boo
 
 				sp.UpdateMesg(txt.Shorten(b.URL, 80))
 
-				res := processBookmark(ctx, d, b)
+				res := processBookmark(ctx, d, b, f)
 				results <- res
 				return nil
 			}
@@ -94,16 +94,16 @@ func WaybackLatestSnapshot(ctx context.Context, d *deps.Deps, bs []*bookmark.Boo
 }
 
 // WaybackSnapshots fetches and updates archive snapshots for each bookmark.
-func WaybackSnapshots(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
+func WaybackSnapshots(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark, f *WaybackFlags) error {
 	app, err := d.Application(ctx)
 	if err != nil {
 		return err
 	}
 
 	ct := wayback.New(
-		wayback.WithByYear(app.Flags.Year),
-		wayback.WithLimit(app.Flags.Limit),
-		wayback.WithTimeout(app.Flags.Timeout),
+		wayback.WithByYear(f.Year),
+		wayback.WithLimit(f.Limit),
+		wayback.WithTimeout(f.Timeout),
 		wayback.WithLogger(app.Logger()),
 	)
 
@@ -139,22 +139,30 @@ func WaybackSnapshots(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark
 	return nil
 }
 
-func WaybackLookup(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
-	app, err := d.Application(ctx)
-	if err != nil {
-		return err
-	}
+type WaybackFlags struct {
+	Limit   int
+	Year    int
+	Latest  bool
+	Timeout time.Duration
+}
 
-	f := app.Flags
-	op := waybackOp(f.Update, f.Limit, f.Year)
-	if !confirmWayback(ctx, d, bs, op) {
-		return app.Failure()
-	}
+func WaybackLookup(f *WaybackFlags) func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
+	return func(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
+		app, err := d.Application(ctx)
+		if err != nil {
+			return err
+		}
 
-	if f.Update {
-		return WaybackLatestSnapshot(ctx, d, bs)
+		op := waybackOp(f.Latest, f.Limit, f.Year)
+		if !confirmWayback(ctx, d, bs, op) {
+			return app.Failure()
+		}
+
+		if f.Latest {
+			return WaybackLatestSnapshot(ctx, d, bs, f)
+		}
+		return WaybackSnapshots(ctx, d, bs, f)
 	}
-	return WaybackSnapshots(ctx, d, bs)
 }
 
 func WaybackList(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
@@ -200,12 +208,6 @@ func confirmWayback(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark, 
 	c := d.Console()
 	f, p := c.Frame(), c.Palette()
 
-	items := p.BrightCyan.
-		Sprintf("%d selected bookmarks:", len(bs))
-	selected := func() string {
-		return p.BrightCyan.Wrap(c.Glyphs().Square+" ", p.Bold)
-	}
-
 	d.Console().
 		NewBannerBuilder().
 		WithTitle("Wayback Machine: Fetch "+op).
@@ -214,16 +216,16 @@ func confirmWayback(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark, 
 		WithComment(" (ctrl-c to exit)").
 		Build().
 		Rowln().
-		CustomFunc(selected, items).Ln().
+		MidCln(p.BrightCyan.Sprint, p.BrightCyan.Sprintf("%d selected bookmarks:", len(bs))).
 		Rowln()
 
 	for i := range bs {
 		if i >= wayback.MaxItems {
-			f.Midln(p.Gray.With(p.Italic).
+			f.Rowln(p.Dim.With(p.Italic).
 				Sprintf("... and %d more", len(bs)-i))
 			break
 		}
-		f.Midln(p.Gray.Sprintf("[%d] ", bs[i].ID) + bs[i].URL)
+		f.Midln(p.Dim.Sprintf("[%d] ", bs[i].ID) + bs[i].URL)
 	}
 
 	f.Rowln().Flush()
@@ -247,7 +249,7 @@ func waybackOp(update bool, limit, year int) string {
 	return op
 }
 
-func processBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark) SnapshotResult {
+func processBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark, f *WaybackFlags) SnapshotResult {
 	u := txt.Shorten(b.URL, 60)
 	app, _ := d.Application(ctx)
 	if b.ArchiveURL != "" && b.ArchiveTimestamp != "" && !app.Flags.Force {
@@ -255,7 +257,7 @@ func processBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark) Sn
 	}
 
 	ct := wayback.New(
-		wayback.WithTimeout(app.Flags.Timeout),
+		wayback.WithTimeout(f.Timeout),
 		wayback.WithLogger(app.Logger()),
 	)
 

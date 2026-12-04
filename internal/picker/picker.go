@@ -30,7 +30,7 @@ func NewMainMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 		return nil
 	}
 
-	fm := app.Formatter()
+	fm := app.UI.Formatter()
 	opts := fm.Menu.Opts
 
 	p := fm.Menu.Placeholder()
@@ -63,7 +63,7 @@ func NewMainMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 	m.SetFormatter(func(b *bookmark.Bookmark) string {
 		return fm.Render(ui.NewConsole(
 			ui.WithColor(app.Flags.Color),
-			ui.WithGlyphs(app.Glyphs()),
+			ui.WithGlyphs(app.UI.Glyphs()),
 		), b)
 	})
 
@@ -77,7 +77,7 @@ func NewWithFormatter(app *application.App, fm formatter.Formatter, opts ...menu
 	m.SetFormatter(func(b *bookmark.Bookmark) string {
 		return fm.Render(ui.NewConsole(
 			ui.WithColor(app.Flags.Color),
-			ui.WithGlyphs(app.Glyphs()),
+			ui.WithGlyphs(app.UI.Glyphs()),
 		), b)
 	})
 

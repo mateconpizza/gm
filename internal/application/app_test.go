@@ -347,8 +347,8 @@ func TestAppLoad(t *testing.T) {
 				if want := filepath.Join(app.Path.Data, app.DBName); app.Path.Database != want {
 					t.Fatalf("Path.Database = %q; want %q", app.Path.Database, want)
 				}
-				if app.Flags.Output != app.Format() {
-					t.Fatalf("Flags.Output = %q; want %q", app.Flags.Output, app.Format())
+				if app.Flags.Output != app.UI.Format() {
+					t.Fatalf("Flags.Output = %q; want %q", app.Flags.Output, app.UI.Format())
 				}
 			},
 		},

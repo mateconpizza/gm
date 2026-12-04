@@ -8,10 +8,10 @@ import (
 )
 
 type UI struct {
-	Format    string              `json:"format"                  yaml:"format"`
-	GlyphMode formatter.GlyphMode `json:"glyphs"                  yaml:"glyphs"`
-	Custom    *formatter.Glyphs   `json:"custom_glyphs,omitempty" yaml:"custom_glyphs,omitempty"`
-	Border    frame.Border        `json:"border"                  yaml:"border"`
+	FormatMode string              `json:"format"                  yaml:"format"`
+	GlyphMode  formatter.GlyphMode `json:"glyphs"                  yaml:"glyphs"`
+	Custom     *formatter.Glyphs   `json:"custom_glyphs,omitempty" yaml:"custom_glyphs,omitempty"`
+	Border     *Border             `json:"border"                  yaml:"border"`
 
 	formatter formatter.Formatter
 	glyphs    *formatter.Glyphs
@@ -20,22 +20,26 @@ type UI struct {
 func NewUI() *UI {
 	fm, _ := formatter.New(formatter.Format(OutputFormat))
 	return &UI{
-		Format:    OutputFormat,
-		GlyphMode: formatter.GlyphDefault,
-		Border:    frame.BorderDefault,
+		FormatMode: OutputFormat,
+		GlyphMode:  formatter.GlyphDefault,
+		Border: &Border{
+			Type:  frame.BorderDefault,
+			Color: "dim",
+		},
 		formatter: fm,
 		glyphs:    formatter.NewGlyphs(formatter.GlyphDefault, nil),
 	}
 }
 
-func (u *UI) WithFormatter(f formatter.Formatter) *UI {
-	u.formatter = f
-	return u
-}
+func (u *UI) Format() string                     { return u.FormatMode }
+func (u *UI) Formatter() formatter.Formatter     { return u.formatter }
+func (u *UI) SetFormatter(f formatter.Formatter) { u.formatter = f }
+func (u *UI) Glyphs() *formatter.Glyphs          { return u.glyphs }
+func (u *UI) SetGlyphs(g *formatter.Glyphs)      { u.glyphs = g }
 
-func (u *UI) WithGlyphs(g *formatter.Glyphs) *UI {
-	u.glyphs = g
-	return u
+type Border struct {
+	Type  frame.Border `json:"type"  yaml:"type"`
+	Color string       `json:"color" yaml:"color"`
 }
 
 func LoadGlyphs(app *App) error {
@@ -43,7 +47,7 @@ func LoadGlyphs(app *App) error {
 		return fmt.Errorf("%w: %q", err, app.UI.GlyphMode)
 	}
 
-	app.SetGlyphs(
+	app.UI.SetGlyphs(
 		formatter.NewGlyphs(
 			app.UI.GlyphMode,
 			app.UI.Custom,

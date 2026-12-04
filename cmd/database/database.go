@@ -65,7 +65,8 @@ func newStatsCmd(app *application.App) *cobra.Command {
 			})
 		},
 	}
-	c.Flags().BoolVarP(&app.Flags.JSON, "json", "j", false, "output in JSON format")
+	command.FlagsFormat(c, c.Flags(), app, "", command.OptionsOf("json"))
+	command.FlagCompletion(c, "format", command.OptionsOf("json"))
 	command.HideFlag(c, "force", "reverse", "yes")
 	return c
 }

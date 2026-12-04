@@ -9,8 +9,6 @@ import (
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
-	"github.com/mateconpizza/gm/pkg/bookmark"
 )
 
 func NewCmd(app *application.App) *cobra.Command {
@@ -24,7 +22,7 @@ func NewCmd(app *application.App) *cobra.Command {
   $ {cmd} open --tag golang --tag awesome`),
 		Annotations: command.SkipGitSync,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fm := app.Formatter()
+			fm := app.UI.Formatter()
 			p := fm.Menu.Placeholder()
 
 			kb := menucfg.NewBindBuilder().
@@ -52,11 +50,6 @@ func NewCmd(app *application.App) *cobra.Command {
 			return command.Execute(cmd.Context(), args, m, handler.Open)
 		},
 	}
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
+	command.CommonFlags(c, c.Flags(), app)
 	return c
 }

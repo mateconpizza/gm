@@ -51,12 +51,13 @@ func Remove(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) error {
 	d.Console().NewBannerBuilder().
 		WithTitle("Remove Bookmarks").
 		WithTitleColor(p.BrightRed.With(p.Bold).Sprint).
-		WithTitleGlyph(app.Glyphs().Del).
+		WithTitleGlyph(app.UI.Glyphs().Del).
 		WithSubtitle("this action cannot be undone").
 		WithComment(" (ctrl-c to exit)").
 		Build().
 		Rowln().
-		Info("source: " + value(app.Path.DB()+"\n")).
+		Midln("source: " + value(app.Path.DB())).
+		Rowln().
 		Rowln().
 		Flush()
 

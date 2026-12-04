@@ -320,7 +320,7 @@ func DatabasesTable(ctx context.Context, w io.Writer, dataPath string, opts ...F
 
 func DatabaseDecorator(app *application.App) func(info *FileInfo) *FileInfo {
 	p := ansi.NewPalette(app.Flags.Color)
-	g := app.Glyphs()
+	g := app.UI.Glyphs()
 	gm, _ := app.Git.Manager()
 
 	return func(info *FileInfo) *FileInfo {
@@ -429,11 +429,12 @@ func RepoStats(ctx context.Context, d *deps.Deps, gitInfo GitInfoFunc) error {
 		return nil
 	}
 
-	if app.Flags.JSON {
+	if app.Flags.Format != "" {
 		r, err := d.Repository()
 		if err != nil {
 			return err
 		}
+
 		b, err := port.ToJSON(r)
 		if err != nil {
 			return err
@@ -488,7 +489,7 @@ func AppConfig(ctx context.Context, app *application.App, c *ui.Console) error {
 	f.CustomFunc(header, app.PrettyVersion()).
 		Rowln().
 		Rowln(pad("db", p.BrightYellow.Wrap(app.DBBaseName(), p.Italic))).
-		Rowln(pad("format", app.Format())).
+		Rowln(pad("format", app.UI.Format())).
 		Rowln(pad("glyphs", app.UI.GlyphMode))
 
 	// config file
@@ -514,7 +515,7 @@ func AppConfig(ctx context.Context, app *application.App, c *ui.Console) error {
 		Rowln(pad("header separator", fmt.Sprintf("%q", m.Header.Sep)))
 
 	// keymaps.
-	ph := app.Formatter().Menu.Placeholder()
+	ph := app.UI.Formatter().Menu.Placeholder()
 	keymaps := app.Menu.LoadKeymaps(
 		menucfg.NewBindBuilder().
 			WithCommand(app.Command()).
@@ -535,7 +536,7 @@ func AppConfig(ctx context.Context, app *application.App, c *ui.Console) error {
 			Rowln(pad("remote", p.Italic.Sprint(g.Remote))).
 			Rowln(pad("readme", boolFmt(g.Readme.Enabled))).
 			Rowln(pad("glyphs", g.Readme.Glyphs)).
-			Rowln(pad("summary", g.Readme.Summary))
+			Footerln(pad("summary", g.Readme.Summary))
 	}
 
 	return c.Print(ctx, f.String())

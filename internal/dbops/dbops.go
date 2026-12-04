@@ -218,7 +218,7 @@ func RemoveBackups(ctx context.Context, d *deps.Deps) error {
 	c.NewBannerBuilder().
 		WithTitle("Remove backups").
 		WithTitleColor(p.BrightRed.With(p.Bold).Sprint).
-		WithTitleGlyph(app.Glyphs().Del).
+		WithTitleGlyph(app.UI.Glyphs().Del).
 		WithComment(" (ctrl-c to exit)").
 		WithSubtitle("this action cannot be undone").
 		Build().
@@ -647,8 +647,7 @@ func BackupList(ctx context.Context, d *deps.Deps) error {
 		Build().
 		Rowln().
 		Midln(repo + info).
-		Rowln().
-		Flush()
+		Rowln()
 
 	bkDetail, err := repoBackupListDetail(ctx, d, true)
 	if err != nil {

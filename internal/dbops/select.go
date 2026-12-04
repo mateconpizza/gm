@@ -311,7 +311,7 @@ func selectBackupsToRemove(ctx context.Context, d *deps.Deps, fs []string) ([]st
 			menu.WithHeader(fmt.Sprintf(
 				"select backup/s from %q %s %s",
 				header(),
-				app.Glyphs().Sep,
+				app.UI.Glyphs().Sep,
 				p.BrightRed.Wrap("this action cannot be undone", p.Bold),
 			)),
 		).

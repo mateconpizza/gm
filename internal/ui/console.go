@@ -73,7 +73,7 @@ func NewDefaultConsole(app *application.App, fn func(error)) *Console {
 	color := app.Flags.Color
 	logger := app.Logger().With("cmp", "console")
 
-	g := app.Glyphs()
+	g := app.UI.Glyphs()
 	c := NewConsole(
 		WithColor(color),
 		WithDefaultTerminal(app, fn),
@@ -82,10 +82,16 @@ func NewDefaultConsole(app *application.App, fn func(error)) *Console {
 	)
 
 	p := c.Palette()
-	frameOpts := []frame.OptFn{
-		frame.WithColor(p.Dim.Sprint),
+
+	borderColor := p.Dim.Sprint
+	if style, ok := p.Lookup(app.UI.Border.Color); ok {
+		borderColor = style.Sprint
 	}
-	if b, ok := frame.Lookup(app.UI.Border); ok {
+
+	frameOpts := []frame.OptFn{
+		frame.WithColor(borderColor),
+	}
+	if b, ok := frame.Lookup(app.UI.Border.Type); ok {
 		frameOpts = append(frameOpts, frame.WithFrameBorder(b))
 	}
 
@@ -149,6 +155,7 @@ func WithDefaultTerminal(app *application.App, fn func(error)) Option {
 
 	return WithTerminal(terminal.New(
 		terminal.WithWriter(app.Writer()),
+		terminal.WithPager(app.Flags.Pager != "never"),
 		terminal.WithInterruptFn(fn),
 		terminal.WithForce(force),
 		terminal.WithCancelationError(application.ErrActionAborted),
@@ -371,5 +378,5 @@ func (b *BannerConfig) Build() *frame.Frame {
 	return b.frame.
 		CustomFunc(header, title).
 		Ln().
-		Headerln(b.mutedtColor(b.subtitle))
+		Midln(b.mutedtColor(b.subtitle))
 }

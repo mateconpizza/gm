@@ -14,6 +14,8 @@ import (
 	prompt "github.com/c-bata/go-prompt"
 )
 
+var Default = New()
+
 const (
 	cursorUp       = "\x1b[1A"
 	cursorReturn   = "\r"
@@ -112,10 +114,10 @@ func inputWithFuzzySuggestions[T any](t *Term, p string, items []T) string {
 	return s
 }
 
-func Confirm(ctx context.Context, q, def string) bool     { return New().Confirm(ctx, q, def) }
-func Password(ctx context.Context) (string, error)        { return New().InputPassword(ctx) }
-func ConfirmErr(ctx context.Context, q, def string) error { return New().ConfirmErr(ctx, q, def) }
-func Input(p string) string                               { return New().Input(p) }
+func Confirm(ctx context.Context, q, def string) bool     { return Default.Confirm(ctx, q, def) }
+func Password(ctx context.Context) (string, error)        { return Default.InputPassword(ctx) }
+func ConfirmErr(ctx context.Context, q, def string) error { return Default.ConfirmErr(ctx, q, def) }
+func Input(p string) string                               { return Default.Input(p) }
 func Choose(ctx context.Context, q string, opts []string, def string) (string, error) {
 	return New().Choose(ctx, q, opts, def)
 }
@@ -162,7 +164,7 @@ func promptOptions(color bool) []prompt.Option {
 	// plain: default text, gray selection
 	prefix, selectedBG, thumb := prompt.DefaultColor, prompt.DarkGray, prompt.DarkGray
 	if color {
-		prefix, selectedBG, thumb = prompt.Cyan, prompt.Blue, prompt.LightGray
+		prefix, selectedBG, thumb = prompt.Blue, prompt.Blue, prompt.LightGray
 	}
 
 	opts := []prompt.Option{
@@ -202,7 +204,7 @@ func promptOptions(color bool) []prompt.Option {
 
 	// only set with color, the plain case keeps go-prompt's default
 	if color {
-		opts = append(opts, prompt.OptionPreviewSuggestionTextColor(prompt.Cyan))
+		opts = append(opts, prompt.OptionPreviewSuggestionTextColor(prompt.Blue))
 	}
 
 	return opts

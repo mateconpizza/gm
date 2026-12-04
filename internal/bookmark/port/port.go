@@ -416,7 +416,7 @@ func database(ctx context.Context, d *deps.Deps, srcDB storeReader, logger *slog
 	log.Debug("loaded source bookmarks", "count", len(bs))
 
 	c := d.Console()
-	fm := app.Formatter()
+	fm := app.UI.Formatter()
 	p := fm.Menu.Placeholder()
 
 	destDB, err := d.Repository()

@@ -14,7 +14,6 @@ import (
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/sys/terminal"
 	"github.com/mateconpizza/gm/internal/ui"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 	"github.com/mateconpizza/gm/pkg/db"
 )
@@ -27,8 +26,9 @@ func confirmRemove(ctx context.Context, app *application.App, c *ui.Console, bs 
 			return nil, db.ErrRecordNotFound
 		}
 
+		f := c.Frame()
 		for i := range n {
-			fmt.Fprintln(c.Writer(), formatter.FrameFunc(c, bs[i]))
+			f.Midln(strings.Split(app.UI.Formatter().Render(c, bs[i]), "\n")...)
 		}
 
 		opts := []string{"yes", "no"}
@@ -37,8 +37,8 @@ func confirmRemove(ctx context.Context, app *application.App, c *ui.Console, bs 
 		}
 
 		p := c.Palette()
-		c.Term().ClearLine(1)     // clean empty line from FrameFunc
-		c.Frame().Rowln().Flush() // connect FrameFunc with prompt
+		c.Term().ClearLine(1) // clean empty line from FrameFunc
+		f.Rowln().Flush()     // connect FrameFunc with prompt
 		name := p.Bold.With(p.Italic).Sprint(app.DBBaseName())
 
 		s := fmt.Sprintf("%s [%d] bookmark/s from %s?", p.BrightRed.Sprint("remove"), n, name)
@@ -53,7 +53,7 @@ func confirmRemove(ctx context.Context, app *application.App, c *ui.Console, bs 
 		case "yes":
 			return bs, nil
 		case "select":
-			fm := app.Formatter()
+			fm := app.UI.Formatter()
 
 			fm.Menu.Opts = append(fm.Menu.Opts, menu.WithMultiSelection())
 			m := picker.New[*bookmark.Bookmark](app, fm.Menu.Opts...)

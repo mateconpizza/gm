@@ -253,13 +253,13 @@ type Record struct {
 	Favorite          bool     `json:"favorite"          yaml:"favorite"`
 	FaviconURL        string   `json:"favicon_url"       yaml:"favicon_url,omitempty"`
 	FaviconLocal      string   `json:"favicon_local"     yaml:"favicon_local,omitempty"`
-	Checksum          string   `json:"checksum"          yaml:"checksum"`
 	ArchiveURL        string   `json:"archive_url"       yaml:"archive_url,omitempty"`
 	ArchiveTimestamp  string   `json:"archive_timestamp" yaml:"archive_timestamp,omitempty"`
 	LastStatusChecked string   `json:"last_checked"      yaml:"last_checked,omitempty"`
 	HTTPStatusCode    int      `json:"status_code"       yaml:"status_code"`
 	HTTPStatusText    string   `json:"status_text"       yaml:"status_text"`
 	IsActive          bool     `json:"is_active"         yaml:"is_active"`
+	Checksum          string   `json:"checksum"          yaml:"checksum"`
 }
 
 func NewRecord() *Record { return &Record{} }

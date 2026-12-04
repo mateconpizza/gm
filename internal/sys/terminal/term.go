@@ -59,6 +59,7 @@ type Options struct {
 	reader io.Reader
 	writer io.Writer
 	logger *slog.Logger
+	pager  bool
 }
 
 // Term is a struct that represents a terminal.
@@ -117,6 +118,7 @@ func WithWriter(w io.Writer) TermOptFn         { return func(o *Options) { o.wri
 func WithForce(force bool) TermOptFn           { return func(o *Options) { o.force = force } }
 func WithCancelationError(err error) TermOptFn { return func(o *Options) { o.cancelationError = err } }
 func WithLogger(l *slog.Logger) TermOptFn      { return func(o *Options) { o.logger = l } }
+func WithPager(b bool) TermOptFn               { return func(o *Options) { o.pager = b } }
 
 // WithChoicesFmt sets how options are rendered in choice prompts.
 func WithChoicesFmt(f ChoicesFmt) TermOptFn {
@@ -468,7 +470,7 @@ func (t *Term) Print(ctx context.Context, content string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if t.needsPager(content) {
+	if t.pager && t.needsPager(content) {
 		return t.paginate(ctx, content)
 	}
 	_, err := fmt.Fprint(t.writer, content)

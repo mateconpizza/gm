@@ -73,7 +73,13 @@ type bookmarkTemp struct {
 	title, desc, tags, favicon string
 }
 
-func AddBookmark(ctx context.Context, d *deps.Deps, args []string) error {
+const pad = 8
+
+func padding(label, value string) string {
+	return txt.PaddedLineWithWidth(label, value, pad)
+}
+
+func AddBookmark(ctx context.Context, d *deps.Deps, args []string, title, tags string) error {
 	r, err := d.Repository()
 	if err != nil {
 		return err
@@ -82,8 +88,7 @@ func AddBookmark(ctx context.Context, d *deps.Deps, args []string) error {
 
 	c, p := d.Console(), d.Console().Palette()
 	name := p.BrightYellow.With(p.Bold).Sprint(r.BaseName())
-	info := p.Dim.With(p.Italic).Sprintf(" (%d bookmarks)", r.Count(ctx, "bookmarks"))
-	subtitle := p.Dim.With(p.Italic).Sprint(txt.PaddedLine("repository", name)) + info
+	subtitle := p.Dim.With(p.Italic).Sprint(txt.PaddedLine("repository", name))
 
 	c.NewBannerBuilder().
 		WithTitle("Add Bookmark").
@@ -95,7 +100,7 @@ func AddBookmark(ctx context.Context, d *deps.Deps, args []string) error {
 		Flush()
 
 	b := bookmark.New()
-	if err := parseNewBookmark(ctx, d, b, args); err != nil {
+	if err := parseNewBookmark(ctx, d, b, args, title, tags); err != nil {
 		return err
 	}
 	if err := bookmark.Validate(b); err != nil {
@@ -109,7 +114,7 @@ func AddBookmark(ctx context.Context, d *deps.Deps, args []string) error {
 }
 
 // parseNewBookmark fetch metadata and parses the new bookmark.
-func parseNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark, a []string) error {
+func parseNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark, args []string, title, tags string) error {
 	app, err := d.Application(ctx)
 	if err != nil {
 		return err
@@ -117,11 +122,8 @@ func parseNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark, a
 
 	log := app.Logger().With("stage", "new-bookmark")
 
-	title := app.Flags.Title
-	tags := app.Flags.TagsStr
-
 	c := d.Console()
-	newURL, err := newURLFromArgs(ctx, c, a, c.Term().Input, readURLFromClipboard, log)
+	newURL, err := newURLFromArgs(ctx, c, args, c.Term().Input, readURLFromClipboard, log)
 	if err != nil {
 		log.Error("failed to resolve URL from arguments", "error", err)
 		return err
@@ -152,6 +154,7 @@ func parseNewBookmark(ctx context.Context, d *deps.Deps, b *bookmark.Bookmark, a
 
 	// fetch title, description and tags
 	fetchTitleAndDesc(ctx, c, sc, bTemp, log)
+
 	if err := tagsFromArgs(ctx, d, c.Term(), sc, bTemp, log); err != nil {
 		log.Error("failed to parse tags", "error", err)
 		return err
@@ -178,11 +181,9 @@ func readURLFromClipboard(ctx context.Context, c console) string {
 	}
 
 	f, p := c.Frame(), c.Palette()
-	dot := func() string {
-		return p.BrightMagenta.Wrap(c.Glyphs().Square+" ", p.Bold)
-	}
-	f.CustomFunc(dot, p.BrightMagenta.Sprint("URL\t:")).
-		Textln(" " + p.Gray.Sprint(cb))
+	m := p.BrightMagenta.Sprint
+
+	f.MidCln(m, padding(m("URL"), p.Gray.Sprint(cb)))
 
 	lines := txt.CountLines(f.String())
 	f.Flush()
@@ -203,18 +204,14 @@ func newURLFromArgs(ctx context.Context, c console, args []string, ti takeInput,
 	log = log.With("stage", "new-url-from-args")
 
 	f, p := c.Frame(), c.Palette()
-
-	dot := func() string {
-		return p.BrightMagenta.Wrap(c.Glyphs().Square+" ", p.Bold)
-	}
+	m := p.BrightMagenta.Sprint
+	defer f.Flush()
 
 	// checks if url is provided
 	if len(args) > 0 {
 		bURL := strings.TrimRight(args[0], "\n")
 		log.Debug("url from args", "nargs", len(args), "length", len(bURL))
-
-		f.CustomFunc(dot, p.BrightMagenta.Sprint("URL\t:")).
-			Text(" " + p.Gray.Sprint(bURL)).Ln().Flush()
+		f.MidCln(m, padding(m("URL"), p.Gray.Sprint(bURL)))
 
 		return bURL, nil
 	}
@@ -232,7 +229,7 @@ func newURLFromArgs(ctx context.Context, c console, args []string, ti takeInput,
 		return "", err
 	}
 
-	f.CustomFunc(dot, p.BrightMagenta.Sprint("URL\t:")).Flush()
+	f.MidCln(m, padding(m("URL"), ""))
 
 	bURL := ti(" ")
 	if bURL == "" {
@@ -249,17 +246,14 @@ func tagsFromArgs(ctx context.Context, d *deps.Deps, t tagTerminal, sc metadataS
 
 	c := d.Console()
 	f, p := c.Frame(), c.Palette()
+	blue := p.BrightBlue.Sprint
 
-	dot := func() string {
-		return p.BrightBlue.Wrap(c.Glyphs().Square+" ", p.Bold)
-	}
-
-	f.CustomFunc(dot, p.BrightBlue.Sprint("Tags\t:"))
+	f.FooterC(blue, padding(blue("Tags"), ""))
 
 	if b.tags != "" {
 		b.tags = bookmark.ParseTags(b.tags)
 		log.Debug("using provided tags")
-		f.Textln(" " + p.Gray.Wrap(b.tags, p.Italic)).Flush()
+		f.Textln(p.Gray.Wrap(b.tags, p.Italic)).Flush()
 		return nil
 	}
 
@@ -278,7 +272,7 @@ func tagsFromArgs(ctx context.Context, d *deps.Deps, t tagTerminal, sc metadataS
 	log.Debug("resolving tags", "force", app.Flags.Force)
 
 	tr := newTagResolver(r, sc, t, log)
-	tags, err := tr.resolve(ctx, app.Flags.Force, b.tags, c.Glyphs().Square)
+	tags, err := tr.resolve(ctx, app.Flags.Force, b.tags, f.Borders().Footer)
 	if err != nil {
 		log.Error("failed to resolve tags", "error", err)
 		return err
@@ -288,7 +282,7 @@ func tagsFromArgs(ctx context.Context, d *deps.Deps, t tagTerminal, sc metadataS
 	b.tags = tags
 
 	log.Debug("tags resolved")
-	f.Textln(" " + p.Gray.Wrap(b.tags, p.Italic)).Flush()
+	f.Textln(p.Gray.Wrap(b.tags, p.Italic)).Flush()
 
 	return nil
 }
@@ -297,20 +291,16 @@ func tagsFromArgs(ctx context.Context, d *deps.Deps, t tagTerminal, sc metadataS
 func fetchTitleAndDesc(ctx context.Context, c console, sc metadataScraper, b *bookmarkTemp, log *slog.Logger) {
 	log = log.With("stage", "fetch-title-and-desc")
 
-	f, p := c.Frame(), c.Palette()
-	const indentation int = 10
-
-	borders := f.Borders()
-	width := c.Term().MinWidth() - len(borders.Row)
-
-	dot := func() string {
-		return p.BrightCyan.Wrap(c.Glyphs().Square+" ", p.Bold)
-	}
+	var (
+		f, p       = c.Frame(), c.Palette()
+		cyan, gray = p.BrightCyan.Sprint, p.Gray.Sprint
+		width      = c.Term().MaxWidth() - len(f.Borders().Row)
+	)
+	defer f.Flush()
 
 	if b.title != "" {
 		log.Debug("using provided title")
-		t := p.Gray.Sprint(txt.SplitAndAlign(b.title, width, indentation))
-		f.CustomFunc(dot, p.BrightCyan.Sprint("Title\t: ")).Textln(t).Flush()
+		f.MidCln(cyan, padding(cyan("Title"), txt.Shorten(b.title, width)))
 		return
 	}
 
@@ -343,16 +333,12 @@ func fetchTitleAndDesc(ctx context.Context, c console, sc metadataScraper, b *bo
 	)
 
 	// title
-	t := p.Gray.Sprint(txt.SplitAndAlign(b.title, width, indentation))
-	f.CustomFunc(dot, p.BrightCyan.Sprint("Title\t: ")).Textln(t)
+	f.MidCln(cyan, padding(cyan("Title"), gray(txt.Shorten(b.title, width))))
 
 	// description
 	if b.desc != "" {
-		descColor := p.Gray.Sprint(txt.SplitAndAlign(b.desc, width, indentation))
-		dot := func() string {
-			return p.BrightYellow.Wrap(c.Glyphs().Square+" ", p.Bold)
-		}
-		f.CustomFunc(dot, p.BrightYellow.Sprint("Desc\t: ")).Textln(descColor)
+		y := p.BrightYellow.Sprint
+		f.MidCln(y, padding(y("Desc"), gray(txt.Shorten(b.desc, width))))
 	}
 
 	// tags
@@ -374,8 +360,6 @@ func fetchTitleAndDesc(ctx context.Context, c console, sc metadataScraper, b *bo
 			log.Debug("using repository tags", "count", len(tags))
 		}
 	}
-
-	f.Flush()
 }
 
 // saveNewBookmark asks the user if they want to save the bookmark.
@@ -525,7 +509,7 @@ func (tr *tagResolver) resolve(ctx context.Context, force bool, initial, glyph s
 
 	log.Debug("retrieved existing tags", "count", len(tags))
 
-	selected, err := tr.term.ChooseTags(ctx, glyph+" Tags  : ", tags)
+	selected, err := tr.term.ChooseTags(ctx, glyph+padding("Tags", ""), tags)
 	if err != nil {
 		log.Error("failed to choose tags", "error", err)
 		return "", err

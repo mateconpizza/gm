@@ -41,6 +41,8 @@ func NewCmd(app *application.App) *cobra.Command {
 }
 
 func newLookupCmd(app *application.App) *cobra.Command {
+	var f handler.WaybackFlags
+
 	c := &cobra.Command{
 		Use:     "fetch",
 		Short:   "wayback lookup",
@@ -55,23 +57,19 @@ func newLookupCmd(app *application.App) *cobra.Command {
 				cmd.Context(),
 				args,
 				setupMenu(app, menu.WithLogger(app.Logger().With("op", "url-archive-fetch"))),
-				handler.WaybackLookup,
+				handler.WaybackLookup(&f),
 			)
 		},
 	}
 
-	f := c.Flags()
-	f.SortFlags = false
-	f.BoolVarP(&app.Flags.Update, "latest", "l", false, "fetches lasts snapshot from Wayback Machine")
-	f.IntVarP(&app.Flags.Limit, "limit", "L", 0, "return at most N snapshots")
-	f.IntVarP(&app.Flags.Year, "year", "Y", 0, "restrict snapshots to a specific year")
-	f.DurationVar(&app.Flags.Timeout, "timeout", 30*time.Second, "maximum time to wait for snapshot retrieval")
+	cf := c.Flags()
+	cf.SortFlags = false
+	cf.BoolVarP(&f.Latest, "latest", "l", false, "fetches lasts snapshot from Wayback Machine")
+	cf.IntVarP(&f.Limit, "limit", "L", 0, "return at most N snapshots")
+	cf.IntVarP(&f.Year, "year", "Y", 0, "restrict snapshots to a specific year")
+	cf.DurationVar(&f.Timeout, "timeout", 30*time.Second, "maximum time to wait for snapshot retrieval")
 
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
+	command.CommonFlags(c, cf, app)
 	return c
 }
 
@@ -91,12 +89,7 @@ func newSaveCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	f := c.Flags()
-	command.FlagMenu(c, f, app)
-	command.FlagQuery(c, f, app)
-	command.FlagOutput(c, f, app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, f, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, f, app, command.NewOptions(bookmark.FilterAliases()))
+	command.CommonFlags(c, c.Flags(), app)
 	return c
 }
 

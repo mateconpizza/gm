@@ -14,7 +14,6 @@ import (
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
-	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/internal/ui/printer"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
@@ -32,7 +31,7 @@ func NewCmd(app *application.App) *cobra.Command {
   $ {cmd} notes edit --tag golang,awesome
   $ {cmd} notes edit --tag golang --tag awesome`),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fm := app.Formatter()
+			fm := app.UI.Formatter()
 			p := fm.Menu.Placeholder()
 
 			kb := menucfg.NewBindBuilder().
@@ -64,12 +63,7 @@ func NewCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	g := c.PersistentFlags()
-	command.FlagMenu(c, g, app)
-	command.FlagQuery(c, g, app)
-	command.FlagOutput(c, c.Flags(), app, app.Format(), command.OptionsOf(formatter.Formatters()...))
-	command.FlagSort(c, g, app, command.NewOptions(bookmark.SortAliases()))
-	command.FlagFilter(c, g, app, command.NewOptions(bookmark.FilterAliases()))
+	command.CommonFlags(c, c.PersistentFlags(), app)
 	c.AddCommand(newEditNotesCmd(app))
 
 	return c
@@ -101,8 +95,8 @@ func printNotes(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) erro
 }
 
 func setupMenu(app *application.App, opts ...menu.Option) *menu.Menu[*bookmark.Bookmark] {
-	p := app.Formatter().Menu.Placeholder()
-	return picker.NewWithFormatter(app, app.Formatter(), append(
+	p := app.UI.Formatter().Menu.Placeholder()
+	return picker.NewWithFormatter(app, app.UI.Formatter(), append(
 		opts,
 		menu.WithMultiSelection(),
 		menu.WithHeader("select record/s"),
