@@ -14,6 +14,8 @@ import (
 	prompt "github.com/c-bata/go-prompt"
 )
 
+var Default = New()
+
 const (
 	cursorUp       = "\x1b[1A"
 	cursorReturn   = "\r"
@@ -112,10 +114,10 @@ func inputWithFuzzySuggestions[T any](t *Term, p string, items []T) string {
 	return s
 }
 
-func Confirm(ctx context.Context, q, def string) bool     { return New().Confirm(ctx, q, def) }
-func Password(ctx context.Context) (string, error)        { return New().InputPassword(ctx) }
-func ConfirmErr(ctx context.Context, q, def string) error { return New().ConfirmErr(ctx, q, def) }
-func Input(p string) string                               { return New().Input(p) }
+func Confirm(ctx context.Context, q, def string) bool     { return Default.Confirm(ctx, q, def) }
+func Password(ctx context.Context) (string, error)        { return Default.InputPassword(ctx) }
+func ConfirmErr(ctx context.Context, q, def string) error { return Default.ConfirmErr(ctx, q, def) }
+func Input(p string) string                               { return Default.Input(p) }
 func Choose(ctx context.Context, q string, opts []string, def string) (string, error) {
 	return New().Choose(ctx, q, opts, def)
 }

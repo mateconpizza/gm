@@ -155,6 +155,7 @@ func WithDefaultTerminal(app *application.App, fn func(error)) Option {
 
 	return WithTerminal(terminal.New(
 		terminal.WithWriter(app.Writer()),
+		terminal.WithPager(app.Flags.Pager != "never"),
 		terminal.WithInterruptFn(fn),
 		terminal.WithForce(force),
 		terminal.WithCancelationError(application.ErrActionAborted),

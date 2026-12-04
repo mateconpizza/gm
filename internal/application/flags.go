@@ -2,7 +2,7 @@ package application
 
 import "strings"
 
-var ColorOpt = []string{"auto", "always", "never"}
+var ModeOptions = []string{"auto", "always", "never"}
 
 type Flags struct {
 	// Actions
@@ -20,6 +20,7 @@ type Flags struct {
 	Reverse bool   // Reverse output
 	Filter  string // Filter by
 	Format  string // Format type
+	Pager   string //
 
 	// Filtering and pagination
 	Head int      // Head limit

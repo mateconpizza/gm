@@ -116,6 +116,23 @@ func FlagFilter(c *cobra.Command, f *pflag.FlagSet, app *application.App, opts O
 	PrependHookE(c, HookOptValidation("filter", opts))
 }
 
+func FlagPager(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	registerModeFlag(c, f, "pager", &app.Flags.Pager, "display with pager")
+}
+
+func FlagColor(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
+	registerModeFlag(c, f, "color", &app.Flags.ColorStr, "colorize output")
+}
+
+func registerModeFlag(c *cobra.Command, f *pflag.FlagSet, name string, dst *string, usage string) {
+	f.SortFlags = false
+	opts := OptionsOf(application.ModeOptions...)
+
+	f.StringVar(dst, name, "auto", usage+": "+strings.Join(opts.Names(), ", "))
+	FlagCompletion(c, name, opts)
+	PrependHookE(c, HookOptValidation(name, opts))
+}
+
 func CommonFlags(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
 	FlagMenu(c, f, app)
 	FlagOutput(c, f, app, app.UI.Format(), OptionsOf(formatter.Formatters()...))

@@ -79,6 +79,9 @@ func registerRootFlags(c *cobra.Command, app *application.App) {
 	// field selection for output projection
 	command.FlagFields(c, l, app, command.NewOptions(bookmark.FieldAliases()))
 
+	// pager
+	command.FlagPager(c, l, app)
+
 	// -- global --
 	g := c.PersistentFlags()
 	g.SortFlags = false
@@ -87,8 +90,7 @@ func registerRootFlags(c *cobra.Command, app *application.App) {
 	command.FlagDatabase(c, g, app)
 
 	// output colorization policy
-	g.StringVar(&app.Flags.ColorStr, "color", "auto", "colorize output: auto, always, never")
-	command.FlagCompletion(c, "color", command.OptionsOf(application.ColorOpt...))
+	command.FlagColor(c, g, app)
 
 	// non-interactive confirmation
 	g.BoolVarP(&app.Flags.Yes, "yes", "y", false, "assume yes")

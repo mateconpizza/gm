@@ -536,7 +536,7 @@ func AppConfig(ctx context.Context, app *application.App, c *ui.Console) error {
 			Rowln(pad("remote", p.Italic.Sprint(g.Remote))).
 			Rowln(pad("readme", boolFmt(g.Readme.Enabled))).
 			Rowln(pad("glyphs", g.Readme.Glyphs)).
-			Rowln(pad("summary", g.Readme.Summary))
+			Footerln(pad("summary", g.Readme.Summary))
 	}
 
 	return c.Print(ctx, f.String())
