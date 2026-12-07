@@ -12,6 +12,8 @@ var ErrInvalidConfigKeymap = errors.New("invalid keymap")
 // Theme selects how the fzf menu is styled.
 type Theme string
 
+func (t Theme) String() string { return string(t) }
+
 const (
 	ThemeNormal  Theme = "normal"
 	ThemeMinimal Theme = "minimal"
@@ -124,4 +126,11 @@ func (c *Config) LoadKeymaps(kb *KeymapBuilder) []*menu.Keymap {
 	k.Repos = kb.From(k.Repos).WithExecute("db select")
 
 	return k.List()
+}
+
+func Themes() []string {
+	return []string{
+		string(ThemeMinimal),
+		string(ThemeNormal),
+	}
 }

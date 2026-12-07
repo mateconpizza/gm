@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -330,7 +331,7 @@ func Lookup(border Border) (*FrameBorders, bool) {
 
 // Demo prints every registered border side by side, wrapping to new
 // rows when the terminal is too narrow for another column.
-func Demo(w io.Writer, width int) {
+func Demo(w io.Writer, width int, bold, dim func(string) string) {
 	const gap = 3 // spaces between columns
 
 	type cell struct {
@@ -350,19 +351,19 @@ func Demo(w io.Writer, width int) {
 			WithWriter(&buf),
 		)
 
-		f.Headerln("Header").
-			Rowln("Row").
-			Midln("Mid").
-			Footerln("Footer").
+		f.Headerln("header").
+			Rowln("row").
+			Midln("mid").
+			Footerln("footer").
 			Flush()
 
 		c := cell{
-			title: name,
+			title: bold(name),
 			lines: strings.Split(strings.TrimRight(buf.String(), "\n"), "\n"),
-			width: utf8.RuneCountInString(name),
+			width: visibleWidth(name),
 		}
 		for _, l := range c.lines {
-			c.width = max(c.width, utf8.RuneCountInString(l))
+			c.width = max(c.width, visibleWidth(l))
 		}
 
 		cells = append(cells, c)
@@ -410,8 +411,14 @@ func Demo(w io.Writer, width int) {
 }
 
 func padRight(s string, n int) string {
-	if pad := n - utf8.RuneCountInString(s); pad > 0 {
+	if pad := n - visibleWidth(s); pad > 0 {
 		return s + strings.Repeat(" ", pad)
 	}
 	return s
+}
+
+var ansiEscapeRe = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+func visibleWidth(s string) int {
+	return utf8.RuneCountInString(ansiEscapeRe.ReplaceAllString(s, ""))
 }
