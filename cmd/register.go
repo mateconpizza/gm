@@ -12,6 +12,7 @@ import (
 	"github.com/mateconpizza/gm/cmd/open"
 	"github.com/mateconpizza/gm/cmd/qrcmd"
 	"github.com/mateconpizza/gm/cmd/rm"
+	"github.com/mateconpizza/gm/cmd/setcmd"
 	"github.com/mateconpizza/gm/cmd/setup"
 	tagcmd "github.com/mateconpizza/gm/cmd/tag"
 	urlcmd "github.com/mateconpizza/gm/cmd/url"
@@ -40,6 +41,7 @@ func Setup(root *cobra.Command, app *application.App) {
 		gitcmd.NewCmd,
 		config.NewCmd,
 		setup.NewCmd,
+		setcmd.NewCmd,
 	}
 
 	for _, newCmd := range cmds {
