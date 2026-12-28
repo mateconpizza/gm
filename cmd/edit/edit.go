@@ -30,6 +30,9 @@ func NewCmd(app *application.App) *cobra.Command {
 	}
 	command.FlagsFormat(c, c.Flags(), app, "bookmark", command.NewOptions(editor.FormatAliases()))
 	command.CommonFlags(c, c.Flags(), app)
+	c.Flags().StringVar(&app.Flags.Preview, "preview", "", "preview window format")
+
+	c.AddCommand(newFavoriteCmd(app))
 	return c
 }
 
@@ -53,7 +56,7 @@ func newStrategy(app *application.App) editor.EditStrategy {
 	}
 }
 
-func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
+func setupMenu(app *application.App, opts ...menu.Option) *menu.Menu[*bookmark.Bookmark] {
 	fm := app.UI.Formatter()
 	p := fm.Menu.Placeholder()
 
@@ -65,12 +68,11 @@ func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 	k := app.Menu.Keymaps()
 	k.Edit.Enabled = true
 
-	return picker.NewWithFormatter(
-		app, fm,
+	opts = append(opts,
 		menu.WithLogger(app.Logger().With("op", "edit-bookmarks")),
 		menu.WithMultiSelection(),
 		menu.WithPreviewWindow(picker.PreviewWindowArg(app.Menu.Preview)),
-		menu.WithPreviewCmd(picker.PreviewCmd(app.Command(), app.DBBaseName(), p.Single())),
+		menu.WithPreviewCmd(picker.PreviewCmd(app.Command(), app.DBBaseName(), p.Single(), "--preview="+app.Flags.Preview)),
 		menu.WithKeybinds(
 			kb.New(k.EditNotes.Bind, "notes").WithExecute("edit notes"),
 			kb.Builtin(k.ToggleAll, menu.KeybindActionToggleAll),
@@ -82,4 +84,17 @@ func setupMenu(app *application.App) *menu.Menu[*bookmark.Bookmark] {
 		menu.WithHeaderLabel(" edition "),
 		menu.WithHeaderKeymaps(),
 	)
+
+	return picker.NewWithFormatter(app, fm, opts...)
+}
+
+func newFavoriteCmd(_ *application.App) *cobra.Command {
+	return &cobra.Command{
+		Use:     "favorite",
+		Short:   "toggle bookmark as favorite",
+		Aliases: []string{"f", "fav"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return application.ErrNotImplementedYet
+		},
+	}
 }

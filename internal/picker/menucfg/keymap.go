@@ -113,14 +113,6 @@ func (bb *KeymapBuilder) New(keybind menu.Keybind, desc string) *KeymapConfig {
 	}
 }
 
-// NewNew creates a new Keymap with the given bind and description.
-func (bb *KeymapBuilder) NewNew() *KeymapConfig {
-	return &KeymapConfig{
-		base:    menu.NewKeymap(),
-		builder: bb,
-	}
-}
-
 func (bb *KeymapBuilder) NewKeymap() *menu.Keymap {
 	return menu.NewKeymap()
 }
