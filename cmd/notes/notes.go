@@ -3,6 +3,7 @@ package notes
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	menu "github.com/mateconpizza/go-fzf"
 	"github.com/spf13/cobra"
@@ -14,6 +15,8 @@ import (
 	"github.com/mateconpizza/gm/internal/handler"
 	"github.com/mateconpizza/gm/internal/picker"
 	"github.com/mateconpizza/gm/internal/picker/menucfg"
+	"github.com/mateconpizza/gm/internal/sys/terminal"
+	"github.com/mateconpizza/gm/internal/ui/formatter"
 	"github.com/mateconpizza/gm/internal/ui/printer"
 	"github.com/mateconpizza/gm/pkg/bookmark"
 )
@@ -31,7 +34,7 @@ func NewCmd(app *application.App) *cobra.Command {
   $ {cmd} notes edit --tag golang,awesome
   $ {cmd} notes edit --tag golang --tag awesome`),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			fm := app.UI.Formatter()
+			fm, _ := formatter.Lookup("notes")
 			p := fm.Menu.Placeholder()
 
 			kb := menucfg.NewBindBuilder().
@@ -41,13 +44,15 @@ func NewCmd(app *application.App) *cobra.Command {
 
 			k := app.Menu.Keymaps()
 			k.Edit.Enabled = true
-
-			m := setupMenu(
-				app,
+			k.EditNotes.Enabled = true
+			fm.Menu.Opts = append(fm.Menu.Opts,
 				menu.WithLogger(app.Logger().With("op", "select-notes")),
 				menu.WithHeaderKeymaps(),
 				menu.WithKeybinds(
-					kb.New(k.Edit.Bind, k.Edit.Desc).WithExecute("edit notes"),
+					kb.New(k.EditNotes.Bind, k.EditNotes.Desc).WithExecute("notes edit"),
+					menu.NewKeymap().WithBind(k.Edit.Bind).
+						WithDesc("toggle-preview-wrap").
+						WithBuiltinAction("toggle-preview-wrap"),
 					menu.KeymapToggleAll(),
 					menu.KeymapTogglePreview(),
 				),
@@ -56,7 +61,7 @@ func NewCmd(app *application.App) *cobra.Command {
 			return command.Execute(
 				cmd.Context(),
 				args,
-				m,
+				setupMenu(app, fm.Menu.Opts...),
 				printNotes,
 				handler.WithNotes,
 			)
@@ -64,6 +69,7 @@ func NewCmd(app *application.App) *cobra.Command {
 	}
 
 	command.CommonFlags(c, c.PersistentFlags(), app)
+	command.FlagPager(c, c.PersistentFlags(), app)
 	c.AddCommand(newEditNotesCmd(app))
 
 	return c
@@ -74,13 +80,24 @@ func newEditNotesCmd(app *application.App) *cobra.Command {
 		Use:   "edit [query]",
 		Short: "edit notes with text editor",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			fm, _ := formatter.Lookup("notes")
+			fm.Menu.Opts = append(fm.Menu.Opts,
+				menu.WithKeybinds(menu.KeymapTogglePreview()),
+				menu.WithLogger(app.Logger().With("op", "edit-notes")),
+				menu.WithHeaderKeymaps(),
+				menu.WithKeybinds(
+					menu.NewKeymap().WithBind(app.Menu.Keymaps().Edit.Bind).
+						WithDesc("toggle-preview-wrap").
+						WithBuiltinAction("toggle-preview-wrap"),
+					menu.KeymapToggleAll(),
+					menu.KeymapTogglePreview(),
+				),
+			)
+
 			return command.Execute(
 				cmd.Context(),
 				args,
-				setupMenu(app,
-					menu.WithKeybinds(menu.KeymapTogglePreview()),
-					menu.WithLogger(app.Logger().With("op", "edit-notes")),
-				),
+				setupMenu(app, fm.Menu.Opts...),
 				handler.Edit(cmd.Context(), editor.NewNotesStrategy().
 					WithRepoName(app.DBBaseName())))
 		},
@@ -91,6 +108,19 @@ func printNotes(ctx context.Context, d *deps.Deps, bs []*bookmark.Bookmark) erro
 	if len(bs) == 0 {
 		return ErrNotesNotFound
 	}
+
+	// if piped, print raw notes
+	if terminal.StdoutPiped() {
+		for _, b := range bs {
+			if b.Notes == "" {
+				continue
+			}
+
+			fmt.Fprintln(d.Console().Writer(), b.Notes)
+		}
+		return nil
+	}
+
 	return printer.Notes(ctx, d.Console(), bs)
 }
 
@@ -101,7 +131,6 @@ func setupMenu(app *application.App, opts ...menu.Option) *menu.Menu[*bookmark.B
 		menu.WithMultiSelection(),
 		menu.WithHeader("select record/s"),
 		menu.WithBorderLabel(" notes "),
-		menu.WithPreviewWindow(picker.PreviewWindowArg(app.Menu.Preview)),
 		menu.WithPreviewCmd(picker.PreviewCmd(app.Command(), app.DBBaseName(), "notes", p.Single())),
 	)...)
 }

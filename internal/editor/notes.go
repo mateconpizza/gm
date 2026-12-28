@@ -88,7 +88,8 @@ func (ns *NotesStrategy) ParseBuffer(ctx context.Context, l *slog.Logger, buf []
 }
 
 func (ns *NotesStrategy) Diff(d Differ, old, fresh *bookmark.Bookmark) string {
-	return txt.DiffColorize(d, txt.Diff([]byte(old.Notes), []byte(fresh.Notes)))
+	diff := txt.DiffContext([]byte(old.Notes), []byte(fresh.Notes), 3)
+	return txt.DiffColorize(d, diff)
 }
 
 func (ns *NotesStrategy) FileType() string { return "md" }

@@ -111,7 +111,8 @@ func (bs *BookmarkStrategy) ParseBuffer(ctx context.Context, l *slog.Logger, buf
 }
 
 func (bs *BookmarkStrategy) Diff(d Differ, old, fresh *bookmark.Bookmark) string {
-	return txt.DiffColorize(d, txt.Diff(old.Buffer(), fresh.Buffer()))
+	diff := txt.DiffContext(old.Buffer(), fresh.Buffer(), 3)
+	return txt.DiffColorize(d, diff)
 }
 
 func (bs *BookmarkStrategy) FileType() string { return bs.appName }
