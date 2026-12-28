@@ -122,7 +122,7 @@ func (b *Bookmark) BufferNotes() []byte {
 
 // GenChecksum generates a checksum for the bookmark.
 //
-// It uses the URL, Title, Description and Tags.
+// It uses the URL, Title, Description, Tags and Notes.
 func (b *Bookmark) GenChecksum() { b.Checksum = genChecksum(b.URL, b.Title, b.Desc, b.Tags, b.Notes) }
 
 // HashURL returns the hash of a bookmark URL.

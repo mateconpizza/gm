@@ -60,7 +60,7 @@ func NewCmd(app *application.App) *cobra.Command {
 		newSetCmd(app),      // configuration
 	)
 
-	command.HideFlag(c, "reverse", "filter", "db", "force", "yes")
+	command.HideFlag(c, "db", "force", "yes", "verbose")
 
 	return c
 }
@@ -125,7 +125,7 @@ func newInitRepoCmd(app *application.App) *cobra.Command {
 	}
 
 	c.Flags().BoolVar(&f.Reinit, "reinit", false, "reinitialize existing repository")
-	command.HideFlag(c, "db", "reverse")
+	command.HideFlag(c, "db")
 
 	return c
 }
@@ -155,7 +155,7 @@ func newRawCmd(app *application.App) *cobra.Command {
 			return g.Exec(cmd.Context(), args...)
 		},
 	}
-	command.HideFlag(c, "db", "reverse", "force")
+	command.HideFlag(c, "db", "force")
 	return c
 }
 
@@ -173,7 +173,7 @@ func newCloneCmd(app *application.App) *cobra.Command {
 			return command.Run(cmd.Context(), args, gitops.Clone)
 		},
 	}
-	command.HideFlag(c, "db", "reverse")
+	command.HideFlag(c, "db")
 	return c
 }
 
@@ -195,7 +195,7 @@ func newDisableCmd(app *application.App) *cobra.Command {
 			return app.WriteConfig(true)
 		},
 	}
-	command.HideFlag(c, "db", "color", "yes", "force", "reverse")
+	command.HideFlag(c, "db", "color", "yes", "force")
 	return c
 }
 
@@ -220,7 +220,7 @@ func newEnableCmd(app *application.App) *cobra.Command {
 			return app.WriteConfig(true)
 		},
 	}
-	command.HideFlag(c, "db", "color", "yes", "force", "reverse")
+	command.HideFlag(c, "db", "color", "yes", "force")
 	return c
 }
 
@@ -276,7 +276,6 @@ func newSyncCmd(app *application.App) *cobra.Command {
 	}
 
 	c.Flags().BoolVar(&app.Flags.All, "all", false, "sync all tracked databases")
-	command.HideFlag(c, "reverse")
 
 	return c
 }
@@ -327,9 +326,9 @@ func newLoggingCmd(app *application.App) *cobra.Command {
 	}
 
 	c.AddCommand(enable, disable)
-	command.HideFlag(c, "db", "color", "yes", "force", "reverse")
-	command.HideFlag(enable, "db", "color", "yes", "force", "reverse")
-	command.HideFlag(disable, "db", "color", "yes", "force", "reverse")
+	command.HideFlag(c, "db", "color", "yes", "force")
+	command.HideFlag(enable, "db", "color", "yes", "force")
+	command.HideFlag(disable, "db", "color", "yes", "force")
 
 	return c
 }
@@ -345,7 +344,7 @@ func newInfoCmd(app *application.App) *cobra.Command {
 		},
 	}
 
-	command.HideFlag(c, "db", "yes", "force", "reverse")
+	command.HideFlag(c, "db", "yes", "force")
 
 	return c
 }
@@ -366,7 +365,7 @@ func newSetCmd(app *application.App) *cobra.Command {
 	c.AddCommand(
 		newLoggingCmd(app), // configure git command logging
 	)
-	command.HideFlag(c, "color", "db", "reverse", "force")
+	command.HideFlag(c, "color", "db", "force")
 
 	return c
 }
@@ -381,11 +380,11 @@ func newReadmeCmd(app *application.App) *cobra.Command {
 			if !app.Git.Readme.Enabled {
 				s = "disabled"
 			}
-			fmt.Fprintln(os.Stdout, s)
+			fmt.Fprintln(os.Stdout, "status: "+s)
 		},
 	}
 
-	command.HideFlag(c, "filter", "reverse")
+	command.HideFlag(c, "force", "color", "db", "yes")
 
 	app.Session().
 		WithValidation(true)
@@ -401,7 +400,7 @@ func newReadmeCmd(app *application.App) *cobra.Command {
 }
 
 func newReadmeEnable(app *application.App) *cobra.Command {
-	c := &cobra.Command{
+	return &cobra.Command{
 		Use:         "enable",
 		Short:       "enable repository README.md",
 		Aliases:     []string{"on"},
@@ -417,7 +416,6 @@ func newReadmeEnable(app *application.App) *cobra.Command {
 			})
 		},
 	}
-	return c
 }
 
 func newReadmeDisable(app *application.App) *cobra.Command {
@@ -449,7 +447,7 @@ func newReadmeSync(app *application.App) *cobra.Command {
 }
 
 func newReadmeView(app *application.App) *cobra.Command {
-	c := &cobra.Command{
+	return &cobra.Command{
 		Use:     "view",
 		Aliases: []string{"show"},
 		Short:   "Display the repository README",
@@ -457,8 +455,6 @@ func newReadmeView(app *application.App) *cobra.Command {
 			return gitops.ViewReadme(cmd.Context(), app)
 		},
 	}
-	command.HideFlag(c, "filter", "yes", "force", "reverse")
-	return c
 }
 
 func newReadmeConfigure(app *application.App) *cobra.Command {
@@ -472,6 +468,6 @@ func newReadmeConfigure(app *application.App) *cobra.Command {
 			})
 		},
 	}
-	command.HideFlag(c, "filter", "yes", "force", "reverse")
+	command.HideFlag(c, "filter", "yes", "force")
 	return c
 }

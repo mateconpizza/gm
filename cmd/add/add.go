@@ -42,7 +42,6 @@ func NewCmd(app *application.App) *cobra.Command {
 	c.Flags().SortFlags = false
 	c.Flags().StringVar(&f.Title, "title", "", "bookmark title")
 	c.Flags().StringVar(&f.Tags, "tags", "", "bookmark tags")
-	command.HideFlag(c, "reverse")
 	c.AddCommand(
 		newAddDatabase(app),
 		newBackupAddCmd(app),

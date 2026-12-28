@@ -84,9 +84,12 @@ func registerRootFlags(c *cobra.Command, app *application.App) {
 	// pager
 	command.FlagPager(c, l, app)
 
+	// reverse results
+	l.BoolVar(&app.Flags.Reverse, "reverse", false, "reverse sort order")
+
 	// -- global --
 	g := c.PersistentFlags()
-	g.SortFlags = false
+	g.SortFlags = true
 
 	// database selection
 	command.FlagDatabase(c, g, app)
@@ -100,14 +103,12 @@ func registerRootFlags(c *cobra.Command, app *application.App) {
 	// force execution even if safeguards would prevent it
 	g.BoolVar(&app.Flags.Force, "force", false, "force action")
 
-	// reverse results
-	g.BoolVar(&app.Flags.Reverse, "reverse", false, "reverse sort order")
-
 	// verbosity level
 	g.CountVarP(&app.Flags.Verbose, "verbose", "v", "increase verbosity (-v, -vv, -vvv, -vvvv)")
 
 	// version
-	c.Flags().BoolVarP(&app.Flags.Version, "version", "V", false, "version")
+	g.BoolVarP(&app.Flags.Version, "version", "V", false, "version")
+	_ = g.MarkHidden("version")
 
 	// hidden
 	g.Bool("help", false, "")

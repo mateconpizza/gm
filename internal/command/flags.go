@@ -139,6 +139,7 @@ func CommonFlags(c *cobra.Command, f *pflag.FlagSet, app *application.App) {
 	FlagQuery(c, f, app)
 	FlagSort(c, f, app, NewOptions(bookmark.SortAliases()))
 	FlagFilter(c, f, app, NewOptions(bookmark.FilterAliases()))
+	f.BoolVar(&app.Flags.Reverse, "reverse", false, "reverse sort order")
 }
 
 func TemplateHasFlags(c *cobra.Command) bool {
